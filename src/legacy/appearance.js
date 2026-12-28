@@ -1,0 +1,177 @@
+const appearanceDefaults=()=>({
+  candles:{up:'#58d4b8',down:'#ef8495',background:'#0b141d',grid:'#1b2d3a'},
+  ranges:Object.fromEntries(['RDR','ODR','Asia','IDR'].map(name=>[name,{
+    enabled:true,labels:false,box:false,opacity:15,color:name==='IDR'?'#ef8495':name==='Asia'?'#e8b96b':'#7daaf0',
+    width:1,style:2
+  }])),plugins:{}
+});
+let appearance=appearanceDefaults(),customSeries=[],customLevels=[],rangeBoxes=[],customZones=[];
+const boxLayer=document.createElement('div');boxLayer.className='chart-box-layer';$('goldchart').append(boxLayer);
+let boxFrame=0;
+function scheduleBoxes(){
+  if(boxFrame)return;
+  boxFrame=requestAnimationFrame(()=>{boxFrame=0;renderChartBoxes()});
+}
+function setRangeBoxes(boxes){rangeBoxes=boxes;scheduleBoxes()}
+function renderChartBoxes(){
+  boxLayer.replaceChildren();
+  if(cursor===null||!minuteBars.length)return;
+  const scale=chart.timeScale(),span=Number($('interval').value)*60;
+  const paneWidth=scale.width(),paneHeight=$('goldchart').clientHeight-scale.height();
+  boxLayer.style.width=paneWidth+'px';boxLayer.style.height=paneHeight+'px';
+  const boxes=[];
+  for(const b of rangeBoxes){
+    const a=rangeAppearance(b.name,b.kind);
+    if(a.box)boxes.push({...b,color:a.color,opacity:a.opacity,title:b.name+(b.kind==='IDR'?' IDR':''),width:a.width});
+  }
+  boxes.push(...customZones);
+  for(const b of boxes){
+    const from=Math.floor(b.from/span)*span,to=Math.floor(b.to/span)*span;
+    const x1=scale.timeToCoordinate(from),x2=scale.timeToCoordinate(to);
+    const y1=candles.priceToCoordinate(b.high),y2=candles.priceToCoordinate(b.low);
+    if([x1,x2,y1,y2].some(v=>v===null||!Number.isFinite(v)))continue;
+    const color=/^#[0-9a-f]{6}$/i.test(b.color)?b.color:'#a6bac7';
+    const el=document.createElement('div');el.className='chart-range-box';
+    const left=Math.min(x1,x2),top=Math.min(y1,y2);
+    Object.assign(el.style,{left:left+'px',top:top+'px',width:Math.max(2,Math.abs(x2-x1))+'px',
+      height:Math.max(2,Math.abs(y2-y1))+'px',borderColor:color,borderWidth:Math.max(1,Math.min(4,Number(b.width)||1))+'px'});
+    const fill=document.createElement('div');fill.className='chart-range-fill';fill.style.background=color;
+    fill.style.opacity=String(Math.max(0,Math.min(100,Number(b.opacity)||0))/100);el.append(fill);
+    if(b.title){const title=document.createElement('span');title.textContent=b.title;title.style.color=color;el.append(title)}
+    boxLayer.append(el);
+  }
+}
+chart.timeScale().subscribeVisibleLogicalRangeChange(scheduleBoxes);
+$('goldchart').addEventListener('wheel',scheduleBoxes,{passive:true});
+$('goldchart').addEventListener('pointermove',e=>{if(e.buttons)scheduleBoxes()});
+new ResizeObserver(scheduleBoxes).observe($('goldchart'));
+const indicatorDefinitions=(window.ReplayIndicators||[]).filter(x=>x&&typeof x.id==='string'&&typeof x.calculate==='function');
+function rangeAppearance(name,kind){return appearance.ranges[kind==='IDR'?'IDR':name]}
+function renderChartLegend(){
+  const legend=$('chartlegend');legend.replaceChildren();
+  for(const name of ['RDR','ODR','Asia','IDR']){
+    const a=appearance.ranges[name],button=document.createElement('button'),dot=document.createElement('span');
+    button.type='button';button.className='legend-item';button.setAttribute('aria-pressed',String(a.enabled));
+    button.title='Toggle '+name+' lines. Save appearance in Chart indicators to keep the change.';
+    dot.style.background=a.color;button.append(dot,name);legend.append(button);
+    button.onclick=()=>{a.enabled=!a.enabled;buildAppearanceControls();previewAppearance()};
+  }
+}
+function pluginConfig(def){
+  if(!appearance.plugins[def.id])appearance.plugins[def.id]={enabled:false,inputs:{}};
+  const p=appearance.plugins[def.id];p.inputs=p.inputs||{};
+  for(const input of def.inputs||[])if(p.inputs[input.key]===undefined)p.inputs[input.key]=input.default;
+  return p;
+}
+function appearanceField(parent,label,type,value,change,options={}){
+  const wrap=document.createElement('label');wrap.textContent=label;
+  const input=document.createElement(type==='select'?'select':'input');
+  if(type==='select'){
+    for(const [v,t] of options.choices)input.add(new Option(t,String(v)));
+  }else{
+    input.type=type;
+    for(const k of ['min','max','step'])if(options[k]!==undefined)input[k]=options[k];
+  }
+  if(type==='checkbox')input.checked=Boolean(value);else input.value=String(value??'');
+  input.addEventListener('input',()=>{
+    const v=type==='checkbox'?input.checked:type==='number'?Number(input.value):input.value;
+    if(type==='number'&&(!input.value||!input.checkValidity()))return;
+    change(v);previewAppearance();$('appearancestatus').textContent='Preview updated. Save appearance to keep it.';
+  });
+  wrap.append(input);parent.append(wrap);
+}
+const styleChoices=[[0,'Solid'],[1,'Dotted'],[2,'Dashed'],[3,'Long dashed'],[4,'Sparse dotted']];
+function buildAppearanceControls(){
+  const candle=$('candleappearance'),ranges=$('rangeappearance'),custom=$('customappearance');
+  candle.replaceChildren();ranges.replaceChildren();custom.replaceChildren();
+  for(const [key,label] of [['up','Bull candle'],['down','Bear candle'],['background','Background'],['grid','Grid']]){
+    appearanceField(candle,label,'color',appearance.candles[key],v=>appearance.candles[key]=v);
+  }
+  for(const name of ['RDR','ODR','Asia','IDR']){
+    const a=appearance.ranges[name],box=document.createElement('div');box.className='trade';
+    const title=document.createElement('h4');title.textContent=name==='IDR'?'IDR lines for RDR and ODR':name+' high and low';
+    box.append(title);const fields=document.createElement('div');fields.className='fields';box.append(fields);ranges.append(box);
+    appearanceField(fields,'Show lines','checkbox',a.enabled,v=>a.enabled=v);
+    appearanceField(fields,'Show price labels','checkbox',a.labels,v=>a.labels=v);
+    appearanceField(fields,'Show range box','checkbox',a.box,v=>a.box=v);
+    appearanceField(fields,'Box fill opacity (%)','number',a.opacity,v=>a.opacity=v,{min:0,max:100,step:1});
+    appearanceField(fields,'Color','color',a.color,v=>a.color=v);
+    appearanceField(fields,'Width','number',a.width,v=>a.width=v,{min:1,max:4,step:1});
+    appearanceField(fields,'Line style','select',a.style,v=>a.style=Number(v),{choices:styleChoices});
+  }
+  if(!indicatorDefinitions.length)custom.textContent='No local indicators registered.';
+  for(const def of indicatorDefinitions){
+    const p=pluginConfig(def),box=document.createElement('div');box.className='trade';
+    const title=document.createElement('h4');title.textContent=def.name||def.id;box.append(title);
+    const fields=document.createElement('div');fields.className='fields';box.append(fields);custom.append(box);
+    appearanceField(fields,'Enable','checkbox',p.enabled,v=>p.enabled=v);
+    for(const input of def.inputs||[]){
+      if(!['number','color','checkbox','text'].includes(input.type))continue;
+      appearanceField(fields,input.label||input.key,input.type,p.inputs[input.key],v=>p.inputs[input.key]=v,input);
+    }
+  }
+}
+function previewAppearance(){
+  renderChartLegend();
+  const c=appearance.candles;
+  chart.applyOptions({layout:{background:{type:'solid',color:c.background}},
+    grid:{vertLines:{color:c.grid},horzLines:{color:c.grid}}});
+  candles.applyOptions({upColor:c.up,wickUpColor:c.up,downColor:c.down,wickDownColor:c.down});
+  levelLines();renderCustomIndicators();
+}
+function renderCustomIndicators(){
+  for(const s of customSeries)chart.removeSeries(s);customSeries=[];
+  for(const l of customLevels)candles.removePriceLine(l);customLevels=[];
+  customZones=[];scheduleBoxes();
+  if(cursor===null||!minuteBars.length)return;
+  const bars=aggregate().slice(-1500),times=new Set(bars.map(b=>b.time));
+  const validColor=c=>typeof c==='string'&&/^#[0-9a-f]{6}$/i.test(c)?c:'#a6bac7';
+  const width=n=>Math.max(1,Math.min(4,Math.round(Number(n)||1)));
+  const style=n=>Math.max(0,Math.min(4,Math.round(Number(n)||0)));
+  for(const def of indicatorDefinitions){
+    const p=pluginConfig(def);if(!p.enabled)continue;
+    try{
+      const output=def.calculate(bars.map(b=>({...b})),{...p.inputs})||{};
+      for(const plot of (output.plots||[]).slice(0,12)){
+        const values=new Map();
+        for(const v of plot.values||[])if(times.has(v.time)&&Number.isFinite(v.value))values.set(v.time,v.value);
+        const series=chart.addSeries(LightweightCharts.LineSeries,{color:validColor(plot.color),
+          lineWidth:width(plot.width),lineStyle:style(plot.style),title:String(plot.title||def.name||def.id),
+          priceLineVisible:false,lastValueVisible:false});
+        customSeries.push(series);
+        series.setData([...values].sort((a,b)=>a[0]-b[0]).map(([time,value])=>({time,value})));
+      }
+      for(const level of (output.levels||[]).slice(0,50)){
+        if(!Number.isFinite(level.price))continue;
+        customLevels.push(candles.createPriceLine({price:level.price,color:validColor(level.color),
+          lineWidth:width(level.width),lineStyle:style(level.style),title:String(level.title||''),axisLabelVisible:true}));
+      }
+      for(const zone of (output.zones||[]).slice(0,50)){
+        if(!Number.isFinite(zone.high)||!Number.isFinite(zone.low)||!times.has(Math.floor(zone.from/(Number($('interval').value)*60))*Number($('interval').value)*60)||
+          !times.has(Math.floor(zone.to/(Number($('interval').value)*60))*Number($('interval').value)*60))continue;
+        customZones.push({...zone});
+      }
+    }catch(e){$('appearancestatus').textContent=(def.name||def.id)+': '+e.message}
+  }
+  scheduleBoxes();
+}
+function mergeAppearance(saved){
+  const defaults=appearanceDefaults();if(!saved||typeof saved!=='object')return defaults;
+  return {candles:{...defaults.candles,...saved.candles},
+    ranges:Object.fromEntries(Object.keys(defaults.ranges).map(k=>[k,{...defaults.ranges[k],...saved.ranges?.[k]}])),
+    plugins:saved.plugins||{}};
+}
+$('saveappearance').onclick=async()=>{
+  try{await systemSave('settings','chartAppearance',appearance);$('appearancestatus').textContent='Appearance saved.'}
+  catch(e){$('appearancestatus').textContent='Could not save: '+e.message}
+};
+$('resetappearance').onclick=()=>{
+  appearance=appearanceDefaults();buildAppearanceControls();previewAppearance();
+  $('appearancestatus').textContent='Defaults previewed. Save appearance to keep them.';
+};
+buildAppearanceControls();
+renderChartLegend();
+get('/api/system?kind=settings').then(rows=>{
+  const saved=rows.find(r=>r.id==='chartAppearance');
+  if(saved){appearance=mergeAppearance(saved.data);buildAppearanceControls();previewAppearance()}
+}).catch(e=>{$('appearancestatus').textContent='Could not load appearance: '+e.message});

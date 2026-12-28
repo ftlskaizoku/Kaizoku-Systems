@@ -1,0 +1,168 @@
+
+<svg class="icon-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+<symbol id="i-mark" viewBox="0 0 32 32"><path d="M5 22 10 11h7l-5 11zm10 0 5-11h7l-5 11zM9 25h15"/></symbol>
+<symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 17h3m-1.5-9v12M10 7h4m-2-4v15m5-5h4m-2-7v14"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 7h9m4 0h3M4 17h3m4 0h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zm0 13h14M9 8h6m-6 4h5"/></symbol>
+<symbol id="i-bars" viewBox="0 0 24 24"><path d="M4 20h16M7 17v-5m5 5V5m5 12V9"/></symbol>
+<symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 4 14 4 14 0V6M5 12c0 4 14 4 14 0"/></symbol>
+<symbol id="i-link" viewBox="0 0 24 24"><path d="M13 5h6v6m0-6-9 9M9 7H5v12h12v-4"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/></symbol>
+</svg>
+<div class="app-shell">
+<aside class="sidebar">
+<div class="brand"><div class="brand-mark"><svg class="icon"><use href="#i-mark"/></svg></div><div><strong>Kaizoku</strong><span>SYSTEMS</span></div></div>
+<div class="workspace-label"><span class="workspace-dot"></span> Gold workspace</div>
+<nav class="side-nav" aria-label="Workspace navigation">
+<div class="nav-label">Workspace</div>
+<button data-tab="replay" class="active" aria-current="page" aria-label="Gold replay" title="Gold replay"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>Gold replay</span></button>
+<button data-tab="appearance" aria-label="Chart indicators" title="Chart indicators"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>Chart indicators</span></button>
+<div class="nav-label">Research</div>
+<button data-tab="journal" aria-label="Trade journal" title="Trade journal"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>Trade journal</span></button>
+<button data-tab="analytics" aria-label="Analytics" title="Analytics"><svg class="icon" aria-hidden="true"><use href="#i-bars"/></svg><span>Analytics</span></button>
+<div class="nav-label">Workspace tools</div>
+<button data-tab="system" aria-label="Workspace storage" title="Workspace storage"><svg class="icon" aria-hidden="true"><use href="#i-db"/></svg><span>Workspace storage</span></button>
+<button data-tab="setup" aria-label="TradingView setup" title="TradingView setup"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span>TradingView setup</span></button>
+</nav>
+<div class="sidebar-footer"><span class="local-indicator"></span><div><strong>Local workspace</strong><small>SQLite storage</small></div></div>
+</aside>
+<div class="main-shell">
+<header class="topbar"><div class="breadcrumb"><span>Workspace</span><span class="crumb-divider">/</span><strong id="currentpage">Gold replay</strong></div>
+<a class="external-link" href="https://www.tradingview.com/chart/?symbol=OANDA%3AXAUUSD" target="_blank" rel="noopener">TradingView <svg class="icon"><use href="#i-link"/></svg></a><button id="signout" class="signout">Sign out</button></header>
+<main>
+<div id="status" role="status"></div>
+<section id="replay" class="tab">
+<div class="page-heading"><div><div class="eyebrow">Market replay</div><h1>Gold replay</h1><p class="mut">Review price action and record your strategy decisions.</p></div><span class="market-badge"><span></span> XAUUSD</span></div>
+<div class="terminal-grid"><div class="chart-column"><article class="chart-card">
+<div class="chart-heading"><div class="instrument"><div class="instrument-icon">Au</div><div><h2>XAUUSD</h2><p class="mut">Gold / US Dollar · Dukascopy</p></div></div><div class="quote-block"><span>Last close</span><strong id="chartquote">—</strong></div></div>
+<div id="chartlegend" class="chart-legend" aria-label="Range line visibility"></div>
+<div class="fields replay-fields"><label>Replay start (UTC)<input id="replaydate" type="datetime-local"></label>
+<label>Chart interval<select id="interval"><option value="1">M1</option><option value="5" selected>M5</option><option value="15">M15</option><option value="60">H1</option></select></label>
+<label>Playback speed<select id="speed"><option value="1000">1 step / second</option><option value="500">2 steps / second</option><option value="200">5 steps / second</option></select></label>
+<label>Assumed spread (price units)<input id="spread" type="number" min="0" step="any" value="0.30"></label></div>
+<div class="playback-row">
+<div class="actions"><button id="loadreplay" class="primary">Load start</button><button id="playreplay">Play</button><button id="stepreplay">Step forward</button></div>
+<p id="replaystatus" class="chart-status mut">Download data to begin.</p>
+</div><div id="goldchart"></div>
+<p class="chart-caption mut">Bid prices · Local RDR, ODR and Asia calculations</p>
+<details id="downloadpanel"><summary>Historical data</summary>
+<div class="fields"><label>First day<input id="histfirst" type="date" value="2021-01-01"></label><label>Last day<input id="histlast" type="date"></label></div>
+<div class="actions"><button id="histstart" class="primary">Download history</button><button id="histstop">Stop download</button></div>
+<progress id="histprogress" value="0" max="1"></progress><p id="histstatus" class="mut"></p>
+<p class="mut">Daily files are cached locally. Large ranges take time and disk space. Failed days can be retried by downloading the same range again.</p></details>
+</article>
+<article class="execution-card">
+<h2>Position controls</h2><p class="mut">Simulate an entry using your planned stop and target.</p>
+<div class="fields"><label>Stop price<input id="simstop" type="number" step="any"></label><label>Target price<input id="simtarget" type="number" step="any"></label></div>
+<div class="actions"><button id="simlong" class="buy-button">Buy at market</button><button id="simshort" class="sell-button">Sell at market</button><button id="simclose">Close position</button></div>
+<p id="simstatus" class="mut">No position. Stops and targets use the next minute bars. If both are touched, the stop is counted first.</p>
+<hr><h3>Chart levels</h3>
+<div class="fields"><label>Level price<input id="drawprice" type="number" step="any" placeholder="Horizontal level price"></label>
+<label>Level name<input id="drawname" placeholder="Supply, demand, ZMB…"></label>
+<label>Level color<input id="drawcolor" type="color" value="#d6a5ef"></label></div>
+<div class="actions"><button id="addlevel">Add level</button></div>
+<div id="levelitems"></div>
+</article></div>
+<section id="coachpanel" class="coachpanel">
+<h3>Strategy review</h3>
+<p class="mut">Review the setup as you replay. Observations are suggestions from visible candles. Confirm the structure and rejection yourself.</p>
+<label>Strategy version<select id="coachstrategy"><option value="builtin">Asia → DR/IDR → ZMB</option></select></label>
+<p id="coachrules" class="mut"></p>
+<div class="fields">
+<label>Defining range<select id="coachrange"><option>RDR</option><option>ODR</option></select></label>
+<label>Break to review<select id="coachbreaktype"><option>DR</option><option>IDR</option></select></label>
+<label>Trade direction<select id="coachside"><option>Undecided</option><option>Long</option><option>Short</option></select></label>
+</div>
+<div id="coachevidence" class="trade" aria-live="polite">Load a replay to see range evidence.</div>
+<p id="coachnext" class="coachnext" aria-live="polite"></p>
+<div class="fields" id="coachchecks">
+<label>Asia high or low broken<select id="checkasia"><option>Unreviewed</option><option>Yes</option><option>No</option><option>Unclear</option></select></label>
+<label>DR / IDR break and close<select id="checkdr"><option>Unreviewed</option><option>Yes</option><option>No</option><option>Unclear</option></select></label>
+<label>Direction and structure agree<select id="checkstructure"><option>Unreviewed</option><option>Yes</option><option>No</option><option>Unclear</option></select></label>
+<label>Pullback to a relevant zone<select id="checkzone"><option>Unreviewed</option><option>Yes</option><option>No</option><option>Unclear</option></select></label>
+<label>ZMB aligns with zone<select id="checkzmb"><option>Unreviewed</option><option>Yes</option><option>No</option><option>Not used</option><option>Unclear</option></select></label>
+<label>Rejection / confirming close<select id="checkreject"><option>Unreviewed</option><option>Yes</option><option>No</option><option>Unclear</option></select></label>
+</div>
+<div class="fields">
+<label>Zone type<select id="coachzone"><option>Unspecified</option><option>Supply</option><option>Demand</option><option>DR edge</option><option>IDR edge</option><option>Other</option></select></label>
+<label>ZMB level if known<input id="coachzprice" type="number" step="any" placeholder="Optional price"></label>
+<label>Planned stop<input id="coachstop" type="number" step="any" placeholder="Invalidation price"></label>
+<label>Planned target<input id="coachtarget" type="number" step="any" placeholder="Target price"></label>
+</div>
+<label>Decision<select id="coachdecision"><option>Reviewing</option><option>Take setup</option><option>Skip setup</option></select></label>
+<label>Reason and observations<textarea id="coachnotes" rows="3" placeholder="Record rejection candles, zone boundaries, target rationale and why you took or skipped the setup."></textarea></label>
+<div class="actions"><button id="coachplan">Use planned stop and target</button><button id="coachmark">Mark ZMB level on chart</button><button id="coachsave" class="primary">Save review</button><button id="coachnew">New setup</button></div>
+<p id="coachstatus" class="mut" role="status"></p>
+<label>Saved strategy reviews<select id="coachsaved"><option value="">Choose a saved review</option></select></label>
+<button id="coachrestore">Open selected review</button>
+<details><summary>Strategy reminders</summary><p>Start with the Asia high or low break, then review the relevant DR or IDR. A close outside the DR gives stronger directional evidence in the playbook, while an IDR break can be an early hint. Look for a pullback to supply, demand or a range edge and a confirming rejection. ZMB adds confluence when it aligns with a zone and structure. The video describes two rejection candles in some examples, followed by entry at the next open. Define invalidation and a target before entering.</p><p>The ZMB formula and the meanings of ZMA and ZMT remain unverified. Enter levels from your own indicator when available. This review does not generate trade signals.</p></details>
+</section>
+</div></section>
+<section id="appearance" class="tab" hidden><article>
+<h2>Chart indicators</h2><p class="mut">Customize the local replay chart. Settings are saved on this computer.</p>
+<h3>Candles and background</h3><div id="candleappearance" class="fields"></div>
+<hr><h3>Session ranges</h3><p class="mut">Choose which lines to display and how they look. DR and IDR have separate styles.</p>
+<div id="rangeappearance"></div>
+<hr><h3>Local custom indicators</h3>
+<p class="mut">Enable indicators registered in <code>custom-indicators.js</code>. The included moving average is an example. Edit the file and refresh the page to load your own JavaScript indicators.</p>
+<div id="customappearance"></div>
+<p class="mut">Pine scripts run in TradingView. The local chart cannot execute Pine. Use the TradingView button for your existing Pine indicators, or port their calculations to the local indicator file.</p>
+<div class="actions"><button id="saveappearance" class="primary">Save appearance</button><button id="resetappearance">Reset appearance</button></div>
+<p id="appearancestatus" role="status" class="mut"></p>
+</article></section>
+<section id="system" class="tab" hidden><article>
+<h2>Workspace storage</h2><p class="mut">Saved locally in system.sqlite3. Replay progress and open positions are saved automatically.</p>
+<div class="actions"><a class="primary" href="/api/backup">Download complete backup</a></div>
+<h3>Indicator settings</h3><p>Session times use New York time.</p>
+<div class="fields">
+<label>RDR start<input id="rdrstart" type="time" value="09:30"></label><label>RDR end<input id="rdrend" type="time" value="10:30"></label>
+<label>ODR start<input id="odrstart" type="time" value="03:00"></label><label>ODR end<input id="odrend" type="time" value="04:00"></label>
+<label>Asia start<input id="asiastart" type="time" value="19:00"></label><label>Asia end<input id="asiaend" type="time" value="03:00"></label>
+</div><button id="savesettings">Save indicator settings</button>
+<hr><h3>Saved sessions and layouts</h3>
+<label>Snapshot name<input id="snapshotname" placeholder="London replay review"></label>
+<div class="actions"><button id="savesession">Save session</button><button id="savelayout">Save layout</button></div>
+<div id="saveditems"></div>
+<hr><h3>Strategy versions</h3>
+<label>Version name<input id="strategyname" placeholder="Asia and DR version 1"></label>
+<label>Rules<textarea id="strategyrules" rows="4" placeholder="Record entry, confirmation, stop and exit rules"></textarea></label>
+<button id="savestrategy">Save version</button><div id="strategyitems"></div>
+<hr><h3>Backtest runs</h3>
+<p>Run a basic range breakout test on cached minutes. It enters on the next minute after a completed RDR close outside the range, with the opposite edge as stop and a 2R target. This test excludes Asia, retest and ZMB filters.</p>
+<div class="fields"><label>First UTC date<input id="runfirst" type="date" value="2021-01-04"></label><label>Last UTC date<input id="runlast" type="date" value="2021-01-12"></label></div>
+<button id="runtest">Run and save test</button><div id="runitems"></div>
+<p id="systemstatus" role="status" class="mut"></p>
+</article></section>
+<section id="journal" class="tab" hidden><div class="layout"><article><h2 id="formtitle">Record a trade</h2><form id="tradeform">
+<div class="fields">
+<label>Date and time<input type="datetime-local" name="date" required></label>
+<label>Symbol<input name="symbol" value="XAUUSD" required></label>
+<label>Session<select name="session"><option>London</option><option>New York</option><option>Asia</option><option>Other</option></select></label>
+<label>Direction<select name="side"><option>Long</option><option>Short</option></select></label>
+<label>Setup<select name="setup"><option>Continuation</option><option>Reversal</option><option>Unclear</option></select></label>
+<label>Asian range break<select name="asia"><option>Unknown</option><option>High</option><option>Low</option><option>Both</option><option>None</option></select></label>
+<label>DR/IDR break<select name="dr"><option>Unknown</option><option>Above DR</option><option>Below DR</option><option>Above IDR</option><option>Below IDR</option><option>None</option></select></label>
+<label>Retest and rejection<select name="retest"><option>Unknown</option><option>Confirmed</option><option>Touch only</option><option>Failed</option></select></label>
+<label>ZMB alignment<select name="zmb"><option>Unknown</option><option>Aligned</option><option>Not aligned</option><option>Not used</option></select></label>
+<label>Net result in R<input name="result" type="number" step="any" placeholder="Blank if open"></label>
+</div>
+<label>Notes<textarea name="notes" rows="3" placeholder="Entry, stop, target, candle close and observations"></textarea></label>
+<label>Chart screenshot<input id="imagefile" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<img id="preview" alt="Screenshot preview" hidden><button type="button" id="removeimage" hidden>Remove screenshot</button>
+<div class="actions"><button class="primary" type="submit">Save trade</button><button type="button" id="cancel" hidden>Cancel edit</button></div>
+</form></article>
+<article><h2>Trade history</h2><p class="mut">Select a trade to review its details or edit it.</p>
+<label>Filter direction<select id="filter"><option>All</option><option>Long</option><option>Short</option></select></label>
+<div id="history"></div><div class="actions"><button id="backup">Export backup</button><label class="filebutton">Import backup<input id="restore" type="file" accept=".json"></label><button id="csv">Export CSV</button></div>
+</article></div></section>
+<section id="analytics" class="tab" hidden><article><h2>Trade analytics</h2><div id="metrics" class="metrics"></div><h3>Cumulative net R</h3><div id="equity"></div><h3>Results by session</h3><div id="sessions"></div><h3>Results by strategy review</h3><div id="reviewanalytics"></div><p class="mut">Only trades with a recorded net R are included in performance metrics.</p></article></section>
+<section id="setup" class="tab" hidden><article><h2>TradingView setup</h2>
+<h3>Finding older gold history</h3>
+<p>The 5,000 bar message can appear when scrolling the ordinary chart. Open Bar Replay, choose Select date, then Select the first available day to see the earliest replay bar for your account and symbol.</p>
+<ol><li>Try selecting an older starting bar on the daily chart in Replay.</li><li>Switch to M5 while replay is paused. If intraday data is unavailable for that date, TradingView will keep the current interval or move to the first available bar.</li><li>Check the exact OANDA:XAUUSD feed and your plan before paying for an upgrade.</li></ol>
+<p>TradingView lists 30 months of M5 replay for Essential and 5 years for Plus. Premium, Expert and Ultimate can replay the available history of the symbol. Actual gold history may be shorter.</p>
+<p><a href="https://www.tradingview.com/support/solutions/43000692816-how-much-data-is-available-for-bar-replay/" target="_blank" rel="noopener">TradingView history limits and instructions</a></p>
+<hr><ol><li>Open TradingView and select your XAUUSD feed.</li><li>Open Pine Editor, paste the DR/IDR script below, save and add it to the chart.</li><li>Add your Asian Range indicator, then start Bar Replay before the session.</li><li>Use Replay Trading and record the result here. Capture a screenshot for each decision.</li></ol>
+<div class="actions"><button id="copy" class="primary">Copy Pine script</button><a href="/api/indicator" target="_blank">View source</a></div><pre id="pine"></pre>
+<p class="mut">This companion stores your journal locally. TradingView runs the chart, Pine indicators and replay. Trade results and screenshots are entered here manually.</p>
+</article></section></main></div></div>

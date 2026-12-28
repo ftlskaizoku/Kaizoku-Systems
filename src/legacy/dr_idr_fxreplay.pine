@@ -1,0 +1,125 @@
+//@version=5
+// DR/IDR - object-based version for FX Replay (mirrors the original V1.5 look: boxes + thin lines).
+// No request.security, no alerts, no table, no STD lines, to keep conversion simple.
+indicator("DR/IDR FXR", shorttitle="DR/IDR", overlay=true, max_lines_count=500, max_boxes_count=500)
+
+// ───────────── Inputs ─────────────
+G_T = "Time"
+G_S = "Show"
+G_ST = "Styles"
+
+tz    = input.string("America/New_York", "Timezone", group=G_T)
+rDef  = input.session("0930-1030", "RDR Time",       group=G_T)
+rExt  = input.session("1030-1600", "RDR Lines Time", group=G_T)
+aDef  = input.session("1930-2030", "ADR Time",       group=G_T)
+aExt  = input.session("2030-0200", "ADR Lines Time", group=G_T)
+oDef  = input.session("0300-0400", "ODR Time",       group=G_T)
+oExt  = input.session("0400-0830", "ODR Lines Time", group=G_T)
+
+showR      = input.bool(true,  "Regular",   group=G_S, inline="s")
+showA      = input.bool(false, "After",     group=G_S, inline="s")
+showO      = input.bool(true,  "Overnight", group=G_S, inline="s")
+showDR     = input.bool(true,  "Show DR lines",        group=G_S)
+showIDR    = input.bool(true,  "Show IDR lines",       group=G_S)
+showDRmid  = input.bool(true,  "Show middle DR line",  group=G_S)
+showIDRmid = input.bool(true,  "Show middle IDR line", group=G_S)
+showOpen   = input.bool(true,  "Show opening line",    group=G_S)
+extOpen    = input.bool(false, "Extend opening line",  group=G_S)
+showBox    = input.bool(true,  "Show DR/IDR box",      group=G_S)
+boxType    = input.string("IDR", "Box DR or IDR", options=["DR", "IDR"], group=G_S)
+extDR      = input.bool(false, "Extend DR lines",      group=G_S)
+extIDR     = input.bool(false, "Extend IDR lines",     group=G_S)
+
+lineW   = input.int(1, "Box and lines width", minval=1, maxval=4, group=G_ST)
+drCol   = input.color(color.gray,  "DR line color",     group=G_ST, inline="a")
+drSty   = input.string("Solid",  "Style", options=["Solid", "Dashed", "Dotted"], group=G_ST, inline="a")
+idrCol  = input.color(color.red,   "IDR line color",    group=G_ST, inline="b")
+idrSty  = input.string("Dashed", "Style", options=["Solid", "Dashed", "Dotted"], group=G_ST, inline="b")
+midCol  = input.color(color.gray,  "Middle line color", group=G_ST, inline="c")
+midSty  = input.string("Dotted", "Style", options=["Solid", "Dashed", "Dotted"], group=G_ST, inline="c")
+opCol   = input.color(color.green, "Opening line",      group=G_ST, inline="d")
+opSty   = input.string("Dotted", "Style", options=["Solid", "Dashed", "Dotted"], group=G_ST, inline="d")
+boxCol  = input.color(color.new(color.gray, 75), "Box background color", group=G_ST)
+
+// ───────────── Helpers ─────────────
+f_style(string s) =>
+    s == "Solid" ? line.style_solid : s == "Dashed" ? line.style_dashed : line.style_dotted
+
+f_newLine(color c, string sty) =>
+    line.new(na, na, na, na, xloc=xloc.bar_time, color=c, style=f_style(sty), width=lineW)
+
+f_upd(line ln, int x1, float y, int x2) =>
+    if not na(ln)
+        line.set_xy1(ln, x1, y)
+        line.set_xy2(ln, x2, y)
+    true
+
+// One call per session type; 'var' objects are separate per call site.
+f_draw(string defS, string extS, bool enabled) =>
+    bool inDef = enabled and not na(time(timeframe.period, defS, tz))
+    bool inExt = enabled and not na(time(timeframe.period, extS, tz))
+
+    var int   t0 = na
+    var float o  = na
+    var float h  = na
+    var float l  = na
+    var float bh = na
+    var float bl = na
+    var box   bx  = na
+    var line  drH = na
+    var line  drL = na
+    var line  drM = na
+    var line  idH = na
+    var line  idL = na
+    var line  idM = na
+    var line  opL = na
+
+    if inDef and not inDef[1]
+        t0 := time
+        o  := open
+        h  := high
+        l  := low
+        bh := math.max(open, close)
+        bl := math.min(open, close)
+        bx  := showBox ? box.new(left=t0, top=(boxType == "DR" ? h : bh), right=time, bottom=(boxType == "DR" ? l : bl), border_width=0, xloc=xloc.bar_time, bgcolor=boxCol) : na
+        drH := showDR ? f_newLine(drCol, drSty) : na
+        drL := showDR ? f_newLine(drCol, drSty) : na
+        drM := showDRmid ? f_newLine(midCol, midSty) : na
+        idH := showIDR ? f_newLine(idrCol, idrSty) : na
+        idL := showIDR ? f_newLine(idrCol, idrSty) : na
+        idM := showIDRmid ? f_newLine(midCol, midSty) : na
+        opL := showOpen ? f_newLine(opCol, opSty) : na
+    else if inDef
+        h  := math.max(h, high)
+        l  := math.min(l, low)
+        bh := math.max(bh, open, close)
+        bl := math.min(bl, open, close)
+
+    if inDef
+        if not na(bx)
+            box.set_right(bx, time)
+            box.set_top(bx, boxType == "DR" ? h : bh)
+            box.set_bottom(bx, boxType == "DR" ? l : bl)
+        f_upd(drH, t0, h, time)
+        f_upd(drL, t0, l, time)
+        f_upd(drM, t0, math.avg(h, l), time)
+        f_upd(idH, t0, bh, time)
+        f_upd(idL, t0, bl, time)
+        f_upd(idM, t0, math.avg(bh, bl), time)
+        f_upd(opL, t0, o, time)
+    else if inExt
+        if extDR
+            f_upd(drH, t0, h, time)
+            f_upd(drL, t0, l, time)
+            f_upd(drM, t0, math.avg(h, l), time)
+        if extIDR
+            f_upd(idH, t0, bh, time)
+            f_upd(idL, t0, bl, time)
+            f_upd(idM, t0, math.avg(bh, bl), time)
+        if extOpen
+            f_upd(opL, t0, o, time)
+    true
+
+f_draw(rDef, rExt, showR)
+f_draw(aDef, aExt, showA)
+f_draw(oDef, oExt, showO)

@@ -1,0 +1,232 @@
+const chart=LightweightCharts.createChart($('goldchart'),{
+  autoSize:true,height:520,layout:{background:{type:'solid',color:'#0b141d'},textColor:'#a6bac7',attributionLogo:true},
+  grid:{vertLines:{color:'#1b2d3a'},horzLines:{color:'#1b2d3a'}},
+  timeScale:{timeVisible:true,secondsVisible:false}
+});
+const candles=chart.addSeries(LightweightCharts.CandlestickSeries,{
+  upColor:'#58d4b8',downColor:'#ef8495',borderVisible:false,wickUpColor:'#58d4b8',wickDownColor:'#ef8495'
+});
+let minuteBars=[],cursor=null,playing=false,busy=false,timer=null,position=null,lines=[];
+let drawings=[],drawingLines=[];
+let rangeSettings={rdrstart:'09:30',rdrend:'10:30',odrstart:'03:00',odrend:'04:00',asiastart:'19:00',asiaend:'03:00'};
+const utcInput=d=>new Date(d).toISOString().slice(0,16);
+const yesterday=new Date(Date.now()-86400000);
+$('histlast').value=yesterday.toISOString().slice(0,10);
+$('histlast').max=$('histlast').value;
+$('replaydate').value='2021-01-04T12:00';
+async function get(path){const r=await fetch(path);const v=await r.json();if(!r.ok)throw Error(v.error);return v}
+let downloadRunning=false,downloadStop=false;
+async function historyStatus(){
+  try{
+    const s=await get('/api/history/status');
+    const range=s.bars?' · '+s.bars.toLocaleString()+' minutes · '+utcInput(s.first*1000).slice(0,10)+' to '+utcInput(s.last*1000).slice(0,10)+' UTC':' · no cached bars';
+    if(!downloadRunning){
+      $('histprogress').max=1;$('histprogress').value=s.bars?1:0;
+      $('histstatus').textContent='Database ready'+range+' · '+s.failed_days+' failed days';
+    }
+    $('histstart').disabled=downloadRunning;$('histstop').disabled=!downloadRunning;
+  }catch(e){$('histstatus').textContent=e.message}
+}
+$('histstart').onclick=async()=>{
+  if(downloadRunning)return;
+  const first=Date.parse($('histfirst').value+'T00:00:00Z'),last=Date.parse($('histlast').value+'T00:00:00Z');
+  if(!Number.isFinite(first)||!Number.isFinite(last)||first>last||last>=Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00Z')||last-first>11000*86400000){
+    $('histstatus').textContent='Choose a valid past range of up to 30 years.';return;
+  }
+  const days=[];
+  for(let t=first;t<=last;t+=86400000)if(new Date(t).getUTCDay()!==6)days.push(new Date(t).toISOString().slice(0,10));
+  downloadRunning=true;downloadStop=false;$('histstart').disabled=true;$('histstop').disabled=false;
+  $('histprogress').max=days.length||1;$('histprogress').value=0;
+  let failures=0,consecutive=0;
+  try{
+    for(let i=0;i<days.length&&!downloadStop;i++){
+      $('histstatus').textContent='Downloading '+days[i]+' · '+i+'/'+days.length+' days';
+      try{await post('/api/history/import-day',{day:days[i]});consecutive=0}
+      catch(e){failures++;consecutive++;$('histstatus').textContent=days[i]+' · '+e.message;if(consecutive>=3)break}
+      $('histprogress').value=i+1;
+      await new Promise(r=>setTimeout(r,1500));
+    }
+  }finally{
+    downloadRunning=false;$('histstart').disabled=false;$('histstop').disabled=true;
+    $('histstatus').textContent=(downloadStop?'Stopped':consecutive>=3?'Provider unavailable. Retry later.':'Download finished')+' · '+failures+' failed days';
+  }
+};
+$('histstop').onclick=()=>{downloadStop=true;$('histstatus').textContent='Stopping after the current day.'};
+historyStatus();
+
+function aggregate(){
+  const span=Number($('interval').value)*60,out=[];
+  for(const b of minuteBars){
+    const time=Math.floor(b.time/span)*span,last=out[out.length-1];
+    if(last&&last.time===time){last.high=Math.max(last.high,b.high);last.low=Math.min(last.low,b.low);last.close=b.close}
+    else out.push({time,open:b.open,high:b.high,low:b.low,close:b.close});
+  }
+  return out;
+}
+function rangeBodies(bars){
+  const span=Number($('interval').value)*60,groups=new Map();
+  for(const b of bars){
+    const key=Math.floor(b.time/span)*span,g=groups.get(key);
+    if(g){g.close=b.close}else groups.set(key,{open:b.open,close:b.close});
+  }
+  let bodyHigh=-Infinity,bodyLow=Infinity;
+  for(const g of groups.values()){
+    bodyHigh=Math.max(bodyHigh,g.open,g.close);bodyLow=Math.min(bodyLow,g.open,g.close);
+  }
+  return {bodyHigh,bodyLow};
+}
+const ny=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+const nyCache=new Map();
+function nyParts(time){
+  if(nyCache.has(time))return nyCache.get(time);
+  const p=Object.fromEntries(ny.formatToParts(new Date(time*1000)).map(x=>[x.type,x.value]));
+  const result={day:`${p.year}-${p.month}-${p.day}`,minute:Number(p.hour)*60+Number(p.minute)};
+  if(nyCache.size>25000)nyCache.clear();nyCache.set(time,result);return result;
+}
+function levelLines(){
+  lines.forEach(l=>candles.removePriceLine(l));lines=[];
+  const boxes=[];
+  if(typeof setRangeBoxes==='function')setRangeBoxes(boxes);
+  if(!minuteBars.length)return;
+  const now=nyParts(cursor),groups={RDR:{},ODR:{},Asia:{}};
+  const mins=s=>Number(s.slice(0,2))*60+Number(s.slice(3,5));
+  const windows=[['RDR',mins(rangeSettings.rdrstart),mins(rangeSettings.rdrend)],
+    ['ODR',mins(rangeSettings.odrstart),mins(rangeSettings.odrend)],['Asia',mins(rangeSettings.asiastart),mins(rangeSettings.asiaend)]];
+  for(const b of minuteBars){
+    const p=nyParts(b.time);
+    for(const [name,start,end] of windows){
+    const inside=start<end?p.minute>=start&&p.minute<end:p.minute>=start||p.minute<end;
+    if(!inside)continue;
+    let day=p.day;
+    if(start>end&&p.minute>=start){
+      const d=new Date(day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);day=d.toISOString().slice(0,10);
+    }
+    let g=groups[name][day];
+    if(!g)g=groups[name][day]={high:b.high,low:b.low,bars:[],first:p.minute};
+    g.high=Math.max(g.high,b.high);g.low=Math.min(g.low,b.low);
+    g.bars.push(b);
+    }
+  }
+  const add=(price,name,kind,title)=>{
+    const a=typeof rangeAppearance==='function'?rangeAppearance(name,kind):
+      {enabled:true,color:kind==='IDR'?'#ef8495':name==='Asia'?'#e8b96b':'#7daaf0',style:2,width:1,labels:true};
+    if(a.enabled)lines.push(candles.createPriceLine({price,color:a.color,title:a.labels?title:'',
+      lineStyle:Number(a.style),lineWidth:Number(a.width),axisLabelVisible:a.labels}));
+  };
+  for(const [name,days] of Object.entries(groups)){
+    const [,start,end]=windows.find(w=>w[0]===name);
+    const valid=Object.entries(days).filter(([day,g])=>
+      (day<now.day||(day===now.day&&now.minute>=end)) &&
+      g.first>=start&&g.first<start+15
+    ).sort(([a],[b])=>b.localeCompare(a));
+    if(!valid.length)continue;
+    const g=valid[0][1];
+    add(g.high,name,'DR',name+' H');add(g.low,name,'DR',name+' L');
+    const from=g.bars[0].time,to=g.bars.at(-1).time;
+    boxes.push({name,kind:'DR',high:g.high,low:g.low,from,to});
+    if(name!=='Asia'){const body=rangeBodies(g.bars);add(body.bodyHigh,name,'IDR',name+' IDR H');add(body.bodyLow,name,'IDR',name+' IDR L');
+      boxes.push({name,kind:'IDR',high:body.bodyHigh,low:body.bodyLow,from,to})}
+  }
+  if(typeof setRangeBoxes==='function')setRangeBoxes(boxes);
+}
+function draw(fit=false){
+  const chartBars=aggregate().slice(-1500);
+  candles.setData(chartBars);levelLines();
+  if($('chartquote'))$('chartquote').textContent=minuteBars.length?minuteBars.at(-1).close.toFixed(3):'—';
+  if(fit&&chartBars.length)chart.timeScale().setVisibleLogicalRange({
+    from:Math.max(0,chartBars.length-120),to:chartBars.length+6
+  });
+  else chart.timeScale().scrollToRealTime();
+  if(cursor!==null)$('replaystatus').textContent='Replay time '+utcInput(cursor*1000).replace('T',' ')+' UTC · '+minuteBars.at(-1).close.toFixed(3);
+  if(typeof renderCoach==='function')renderCoach();
+  if(typeof renderCustomIndicators==='function')renderCustomIndicators();
+  if(typeof queueSnapshot==='function')queueSnapshot();
+}
+function pause(){playing=false;clearTimeout(timer);$('playreplay').textContent='Play'}
+$('loadreplay').onclick=async()=>{
+  if(position){$('replaystatus').textContent='Close the open position before changing the replay start.';return}
+  pause();
+  try{
+    const target=Date.parse($('replaydate').value+'Z')/1000;
+    if(!Number.isFinite(target))throw Error('Choose a UTC start time.');
+    const data=await get('/api/history/bars?before='+target+'&limit=5000');
+    if(!data.length||target-data.at(-1).time>7*86400)throw Error('No cached bars near this date. Download the range first.');
+    minuteBars=data;cursor=data.at(-1).time;draw(true);$('downloadpanel').open=false;
+  }catch(e){$('replaystatus').textContent=e.message}
+};
+function spread(){const n=Number($('spread').value);return Number.isFinite(n)&&n>=0?n:0}
+function simMessage(s){$('simstatus').textContent=s}
+async function finish(exit,time,reason){
+  const p=position;if(!p)return;
+  const r=(exit-p.entry)*(p.side==='Long'?1:-1)/p.risk;
+  const row={id:p.id,date:utcInput(time*1000),symbol:'XAUUSD',session:p.session,side:p.side,setup:'Unclear',
+    asia:'Unknown',dr:'Unknown',retest:'Unknown',zmb:'Unknown',result:String(r),
+    notes:`Dukascopy replay · ${reason} · entry ${p.entry.toFixed(3)} · exit ${exit.toFixed(3)} · stop ${p.stop} · target ${p.target} · assumed spread ${p.spread}`,image:''};
+  if(p.coach&&typeof coachJournalFields==='function'){
+    const fields=coachJournalFields(p.coach,p.side);row.asia=fields.asia;row.dr=fields.dr;
+    row.retest=fields.retest;row.zmb=fields.zmb;row.notes+='\n'+fields.notes;
+  }
+  try{await post('/api/save',row);position=null;queueSnapshot();await refresh();simMessage(`Closed: ${r.toFixed(2)} R · ${reason}. Saved to journal.`)}
+  catch(e){pause();simMessage('Could not save position: '+e.message)}
+}
+async function checkBar(b){
+  if(!position)return;
+  const p=position,askHigh=b.high+p.spread,askLow=b.low+p.spread;
+  const stop=p.side==='Long'?b.low<=p.stop:askHigh>=p.stop;
+  const target=p.side==='Long'?b.high>=p.target:askLow<=p.target;
+  if(stop||target){
+    let price=stop?p.stop:p.target;
+    if(stop)price=p.side==='Long'?Math.min(price,b.open):Math.max(price,b.open+p.spread);
+    await finish(price,b.time,stop?'Stop':'Target');
+  }
+}
+async function step(){
+  if(busy)return false;
+  if(cursor===null){$('replaystatus').textContent='Load a replay start first.';pause();return false}
+  busy=true;
+  try{
+    const span=Number($('interval').value)*60;
+    const next=await get('/api/history/bars?after='+cursor+'&limit='+Math.max(60,span));
+    if(!next.length){pause();$('replaystatus').textContent='End of cached history.';return false}
+    if(next[0].time-cursor>86400){
+      const missing=[];
+      for(let t=(Math.floor(cursor/86400)+1)*86400;t<Math.floor(next[0].time/86400)*86400;t+=86400){
+        const d=new Date(t*1000),day=d.getUTCDay();
+        if(day>=1&&day<=5)missing.push(d.toISOString().slice(0,10));
+      }
+      if(missing.length){pause();$('replaystatus').textContent='Replay paused at a possible data gap: '+missing.join(', ')+'. Retry the download or load a start after the gap.';return false}
+    }
+    const bucket=Math.floor(next[0].time/span);
+    for(const b of next){
+      if(Math.floor(b.time/span)!==bucket)break;
+      minuteBars.push(b);cursor=b.time;await checkBar(b);
+    }
+    if(minuteBars.length>15000)minuteBars=minuteBars.slice(-10000);
+    draw();return true;
+  }catch(e){pause();$('replaystatus').textContent=e.message;return false}
+  finally{busy=false}
+}
+async function tick(){if(playing&&await step()&&playing)timer=setTimeout(tick,Number($('speed').value))}
+$('playreplay').onclick=()=>{if(playing){pause();return}if(cursor===null){$('replaystatus').textContent='Load a replay start first.';return}playing=true;$('playreplay').textContent='Pause';tick()};
+$('stepreplay').onclick=()=>{pause();step()};
+$('interval').onchange=()=>{pause();if(cursor!==null)draw(true)};
+function enter(side){
+  pause();
+  if(position){simMessage('Close the current position first.');return}
+  if(cursor===null){simMessage('Load a replay start first.');return}
+  const s=Number($('simstop').value),t=Number($('simtarget').value),sp=spread();
+  const bid=minuteBars.at(-1).close,entry=bid+(side==='Long'?sp:0),dir=side==='Long'?1:-1;
+  const risk=(entry-s)*dir;
+  if(!s||!t||risk<=0||(t-entry)*dir<=0){simMessage('Enter a valid stop and target for this direction.');return}
+  const m=nyParts(cursor).minute,session=m>=570&&m<960?'New York':m>=180&&m<570?'London':'Asia';
+  position={id:crypto.randomUUID(),side,entry,stop:s,target:t,risk,spread:sp,session};
+  if(typeof captureCoach==='function'){
+    position.coach=captureCoach();
+    if(position.coach&&typeof saveTradeCoach==='function')saveTradeCoach(position).catch(e=>simMessage('Review save failed: '+e.message));
+  }
+  queueSnapshot();
+  simMessage(`${side} at ${entry.toFixed(3)} · stop ${s} · target ${t}`);
+}
+$('simlong').onclick=()=>enter('Long');$('simshort').onclick=()=>enter('Short');
+$('simclose').onclick=()=>{pause();if(position){const bid=minuteBars.at(-1).close;finish(bid+(position.side==='Short'?position.spread:0),cursor,'Manual close')}};
+new ResizeObserver(()=>chart.applyOptions({width:$('goldchart').clientWidth})).observe($('goldchart'));

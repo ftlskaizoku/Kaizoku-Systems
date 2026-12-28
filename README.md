@@ -1,0 +1,61 @@
+# Kaizoku Systems
+
+Private XAUUSD replay, strategy review and trade journal workspace. Built with Next.js App Router, React, TypeScript and TradingView Lightweight Charts. The existing chart engine and interface are preserved as browser scripts, served through authenticated routes. Pine scripts still run in TradingView.
+
+## Hosting
+
+1. Import this GitHub repository into Vercel as a Next.js project. Use Node.js 22.
+2. Add **Neon Postgres** from the Vercel Marketplace and connect it to the project. Set `DATABASE_URL` to the pooled connection string if the integration has not supplied it.
+3. In Vercel Environment Variables, set `APP_PASSWORD` to a unique password of at least 16 characters and `SESSION_SECRET` to a different random secret of at least 32 characters. Set them for each environment you use, then redeploy.
+4. Open the deployment and sign in. Tables are created on first database access. The app refuses to use local SQLite in production.
+
+Generate a random secret with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`. Keep all credentials out of Git. Preview environments should use a separate Neon branch and their own secrets.
+
+The login is designed for one owner. Sessions use signed, HttpOnly, SameSite cookies and a seven-day expiry. Mutation routes check the request origin, and login attempts are rate limited in the database. Rotate `SESSION_SECRET` to invalidate existing sessions. For a multi-user service, replace this with a managed identity provider and per-user authorization.
+
+## Local development
+
+```bash
+npm ci
+cp .env.example .env.local
+npm run dev
+```
+
+Set the two authentication variables in `.env.local`. Leave `DATABASE_URL` unset for the development-only SQLite database, or set a Neon connection string to use Postgres locally. Open http://localhost:3000. Run `npm run build` to check the production build. Production runtime requires Postgres.
+
+## Import your existing Replay Companion data
+
+The repository contains no personal database, screenshots or credentials. To migrate the original local workspace, export it with Python 3. Stop the old app first if you want a fixed snapshot.
+
+```bash
+python scripts/export-local.py --source "/path/to/replay-companion"
+```
+
+This writes `.local-import/workspace.ndjson`, which is ignored by Git. To import into the development database, run
+
+```bash
+npm run db:import -- .local-import/workspace.ndjson
+```
+
+For Neon, set `DATABASE_URL` in your local `.env.local` to the intended database and explicitly confirm the import
+
+```bash
+npm run db:import -- .local-import/workspace.ndjson --yes
+```
+
+Matching IDs and candle timestamps are updated. Back up the target first. The Workspace storage download produces the same NDJSON format and can be imported with the same command. Keep exports private. Neon backups and retention depend on your plan.
+
+## Data and replay
+
+Postgres stores candles, download status, journal entries and screenshots, strategy reviews, layouts, settings, sessions and test runs. Screenshots are stored in the trade data for this personal workspace. New uploads are limited to 2 MB. For larger collections, move images to private object storage.
+
+Historical downloads run one day at a time while the browser remains open. Provider availability and terms apply. Cached days are skipped. The app does not execute Pine locally. Edit `src/legacy/custom-indicators.js` for local JavaScript indicators. Indicator scripts and strategy logic are served only after sign-in.
+
+## Project structure
+
+- `app/` — Next.js pages and authenticated route handlers
+- `lib/` — authentication, database, history import and export
+- `src/workspace.html` and `src/legacy/` — preserved replay interface and chart engine
+- `scripts/` — data migration and verification utilities
+
+The original Replay Companion remains separate. `scripts/sync-legacy.mjs` can refresh the preserved interface from it, applying the hosted history and branding adaptations.

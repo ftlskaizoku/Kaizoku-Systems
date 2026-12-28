@@ -1,0 +1,92 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { isAuthenticated, sameOrigin } from '@/lib/auth';
+import { query } from '@/lib/db.mjs';
+import { importDay } from '@/lib/history';
+import { exportWorkspace } from '@/lib/backup';
+export const runtime='nodejs';
+export const dynamic='force-dynamic';
+const kinds=['sessions','settings','strategies','layouts','runs','reviews'];
+const fields=['date','symbol','session','side','setup','asia','dr','retest','zmb','result','notes','image'];
+const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
+function trade(row:Record<string,unknown>){
+  if(!row||typeof row!=='object')throw Error('Invalid trade');
+  const t=Object.fromEntries(fields.map(k=>[k,String(row[k]??'').trim()]));
+  if(!t.date||!['Long','Short'].includes(t.side))throw Error('Date and direction are required');
+  if(t.result&&(!Number.isFinite(Number(t.result))||Math.abs(Number(t.result))>10000))throw Error('Invalid result');
+  if(t.image&&(!/^data:image\/(png|jpeg|webp);base64,/.test(t.image)||t.image.length>3000000))throw Error('Image must be PNG, JPEG or WebP under 2 MB');
+  return t;
+}
+async function saveTrade(row:Record<string,unknown>){
+  const t=trade(row),id=typeof row.id==='string'?row.id:randomUUID();
+  if(!id||id.length>80)throw Error('Invalid trade ID');
+  await query('INSERT INTO trades(id,data) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET data=excluded.data',[id,JSON.stringify(t)]);
+  return id;
+}
+export async function GET(req:NextRequest,ctx:{params:Promise<{path:string[]}>}){
+  if(!await isAuthenticated())return json({error:'Sign in required'},401);
+  const route=(await ctx.params).path.join('/'),p=req.nextUrl.searchParams;
+  try{
+    if(route==='indicator')return new Response(await readFile(path.join(process.cwd(),'src/legacy/dr_idr_fxreplay.pine'),'utf8'),{headers:{'Content-Type':'text/plain; charset=utf-8'}});
+    if(route==='system'){
+      const kind=p.get('kind');if(kind&&!kinds.includes(kind))return json({error:'Invalid kind'},400);
+      const rows=await query('SELECT kind,id,updated,data FROM workspace_records'+(kind?' WHERE kind=$1':'')+' ORDER BY updated DESC',kind?[kind]:[]);
+      return json(rows.map(r=>({...r,data:JSON.parse(r.data)})));
+    }
+    if(route==='trades')return json((await query('SELECT id,data FROM trades')).map(r=>({...JSON.parse(r.data),id:r.id})));
+    if(route==='history/bars'){
+      const limit=Math.max(1,Math.min(5000,Math.floor(Number(p.get('limit')||3000))||3000));
+      const before=p.get('before'),after=p.get('after');
+      if(before===null&&after===null)return json([]);
+      const t=Number(before??after);if(!Number.isFinite(t))return json({error:'Invalid time'},400);
+      const rows=await query('SELECT time,o AS open,h AS high,l AS low,c AS close,v AS volume FROM candles WHERE time'+(before!==null?' <= $1 ORDER BY time DESC':' > $1 ORDER BY time ASC')+' LIMIT $2',[t,limit]);
+      if(before!==null)rows.reverse();
+      return json(rows.map(r=>({...r,time:Number(r.time)})));
+    }
+    if(route==='history/status'){
+      const [stats]=await query('SELECT COUNT(*) AS n,MIN(time) AS first,MAX(time) AS last FROM candles');
+      const days=await query('SELECT day,status FROM history_days WHERE status=$1 OR status=$2 OR status=$3 ORDER BY day',['ok','empty','error']);
+      const errors=days.filter(r=>r.status==='error');
+      return json({running:false,done:0,total:0,message:'Database ready',bars:Number(stats.n),first:stats.first===null?null:Number(stats.first),
+        last:stats.last===null?null:Number(stats.last),failed_days:errors.length,empty_days:days.filter(r=>r.status==='empty').length,error_dates:errors.slice(0,20).map(r=>r.day)});
+    }
+    if(route==='backup'){
+      const iterator=exportWorkspace(),encoder=new TextEncoder();
+      const stream=new ReadableStream({async pull(controller){
+        try{const next=await iterator.next();if(next.done)controller.close();else controller.enqueue(encoder.encode(JSON.stringify(next.value)+'\n'))}
+        catch(e){controller.error(e)}
+      },async cancel(){await iterator.return(undefined)}});
+      return new Response(stream,{headers:{'Content-Type':'application/x-ndjson','Content-Disposition':'attachment; filename="kaizoku-workspace.ndjson"','Cache-Control':'no-store'}});
+    }
+    return json({error:'Not found'},404);
+  }catch(e){console.error('Workspace GET failed',e);return json({error:'Workspace database unavailable'},503)}
+}
+export async function POST(req:NextRequest,ctx:{params:Promise<{path:string[]}>}){
+  if(!await isAuthenticated()||!sameOrigin(req))return json({error:'Sign in required or invalid origin'},403);
+  if(Number(req.headers.get('content-length')||0)>4000000)return json({error:'Request too large'},413);
+  const route=(await ctx.params).path.join('/');
+  try{
+    const data=await req.json();
+    if(route==='system/save'){
+      if(!kinds.includes(data.kind)||!data.data||typeof data.data!=='object'||Array.isArray(data.data))throw Error('Invalid record');
+      const id=String(data.id||randomUUID()),updated=new Date().toISOString(),payload=JSON.stringify(data.data);
+      if(id.length>100||payload.length>3500000)throw Error('Record too large');
+      await query('INSERT INTO workspace_records(kind,id,updated,data) VALUES($1,$2,$3,$4) ON CONFLICT(kind,id) DO UPDATE SET updated=excluded.updated,data=excluded.data',[data.kind,id,updated,payload]);
+      return json({kind:data.kind,id,updated,data:data.data});
+    }
+    if(route==='system/delete'){
+      if(!kinds.includes(data.kind))throw Error('Invalid kind');
+      await query('DELETE FROM workspace_records WHERE kind=$1 AND id=$2',[data.kind,String(data.id)]);return json({ok:true});
+    }
+    if(route==='save')return json({id:await saveTrade(data)});
+    if(route==='delete'){await query('DELETE FROM trades WHERE id=$1',[String(data.id)]);return json({ok:true})}
+    if(route==='import'){
+      if(!Array.isArray(data))throw Error('Expected a list');
+      for(const row of data)await saveTrade(row);return json({count:data.length});
+    }
+    if(route==='history/import-day')return json(await importDay(data.day));
+    return json({error:'Not found'},404);
+  }catch(e){console.error('Workspace POST failed',e);return json({error:e instanceof Error?e.message:'Request failed'},400)}
+}
