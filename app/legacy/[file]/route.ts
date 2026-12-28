@@ -1,7 +1,7 @@
 import { isAuthenticated } from '@/lib/auth';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-const allowed=new Set(['lightweight-charts.js','app.js','replay.js','system.js','coach.js','custom-indicators.js','appearance.js']);
+const allowed=new Set(['lightweight-charts.js','app.js','replay.js','system.js','coach.js','custom-indicators.js','appearance.js','insights.js']);
 export const dynamic='force-dynamic';
 export async function GET(_req:Request,ctx:{params:Promise<{file:string}>}){
   if(!await isAuthenticated())return new Response('Sign in required',{status:401});

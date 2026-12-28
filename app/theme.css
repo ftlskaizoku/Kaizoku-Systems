@@ -1,0 +1,31 @@
+:root{--bg:#090d16;--sidebar:#0c111c;--panel:#111827;--raised:#172033;--field:#0b111d;--line:#27334a;--line-soft:#1c263a;--text:#edf1f8;--mut:#93a0b8;--accent:#e9bd68;--accent-soft:#2b2418;--green:#48cfae;--red:#f27a93;--blue:#7ea6f4;--gold:linear-gradient(135deg,#f7dc98,#dca84a 55%,#b9822e)}
+body{font-variant-numeric:tabular-nums;background:radial-gradient(900px 420px at 85% -10%,#1b2747 0,transparent 70%) fixed,var(--bg)}
+.eyebrow,.nav-label{text-transform:none;letter-spacing:0}
+.page-heading .eyebrow{display:none}
+.sidebar{background:linear-gradient(180deg,#101728,#0a0e18)}
+.brand-mark{background:var(--gold);border:0;color:#1d1408}
+.side-nav button{justify-content:flex-start;border-color:transparent;background:transparent}
+.side-nav button.active{background:linear-gradient(90deg,#3a2e18,#1a1c28);border-color:#4d3f24;color:#f5d58f}
+.topbar{background:#090d16d9;backdrop-filter:blur(10px)}
+article,.coachpanel{background:linear-gradient(180deg,#131b2c,#101725);border-color:var(--line-soft);border-radius:16px}
+.primary{background:var(--gold);border-color:#c9963d}
+.primary:hover{background:var(--gold);filter:brightness(1.08)}
+input,select,textarea{border-radius:9px}
+@media(max-width:900px){.side-nav button{justify-content:center}}
+.an{display:grid;gap:14px;grid-template-columns:repeat(12,minmax(0,1fr))}
+.an>*{grid-column:span 6;min-width:0;margin:0}
+.an .wide{grid-column:1/-1}
+.an h3{font-size:15px;margin-bottom:12px}
+.an svg{display:block;width:100%;height:auto}
+.an text{fill:var(--mut);font-size:11px}
+.kpis{display:grid;grid-template-columns:minmax(220px,1.4fr) repeat(3,minmax(0,1fr));gap:1px;background:var(--line-soft);border:1px solid var(--line-soft);border-radius:16px;overflow:hidden}
+.kpi{background:var(--panel);padding:16px 18px}
+.kpi span{display:block;color:var(--mut);font-size:12px}
+.kpi strong{font-size:24px;letter-spacing:-.03em}
+.kpi.hero{grid-row:span 2;align-content:center;display:grid;background:linear-gradient(140deg,#2c2415,#121a2a)}
+.kpi.hero strong{font-size:46px}
+.row{display:grid;grid-template-columns:92px minmax(0,1fr) 120px;gap:10px;align-items:center;margin:9px 0;font-size:13px}
+.track{height:8px;border-radius:8px;background:var(--field)}
+.track i{display:block;height:100%;border-radius:8px}
+.row small{text-align:right;color:var(--mut)}
+@media(max-width:1000px){.an>*{grid-column:1/-1}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.kpi.hero{grid-column:1/-1;grid-row:auto}}

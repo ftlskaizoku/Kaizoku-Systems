@@ -27,6 +27,8 @@ The trader makes the setup and entry decisions. The strategy review provides pro
 
 The browser loads the authenticated workspace and requests candles from Next.js API routes. Those routes read and write PostgreSQL in production. Historical downloads are saved in the database, and the replay reveals candles as you advance. Strategy reviews and journal entries are stored separately from the market data.
 
+The supplied interactive preview is [available here](https://kaizoku-systems-krin.vercel.app). The visual direction uses a deep navy workspace, warm gold highlights, compact trading panels, and responsive layouts. The analytics screen uses inline SVG charts and derives its figures from your saved journal trades.
+
 ## Getting started
 
 Use Node.js 22 and npm. Clone the repository, then run the following from its root.
