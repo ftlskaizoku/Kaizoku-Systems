@@ -23,7 +23,7 @@ function setDataFrame(frame){
 let activeDataFrame=5;
 $('interval').querySelector('[value="1"]').disabled=true;
 $('dataframe').onchange=()=>setDataFrame(dataFrame());
-let rangeSettings={rdrstart:'09:30',rdrend:'10:30',odrstart:'03:00',odrend:'04:00',asiastart:'19:00',asiaend:'03:00'};
+let rangeSettings={rdrstart:'09:30',rdrend:'10:30',adrstart:'19:30',adrend:'20:30',odrstart:'03:00',odrend:'04:00',asiastart:'19:00',asiaend:'00:01',asiadeviations:'false',asiadeviationmult:'2',showdrmid:'true',showidrmid:'true',showrangeopen:'true'};
 const utcInput=d=>new Date(d).toISOString().slice(0,16);
 const yesterday=new Date(Date.now()-86400000);
 $('histlast').value=String(new Date().getUTCFullYear()-1)+'-12-31';
@@ -218,9 +218,10 @@ function levelLines(){
   const boxes=[];
   if(typeof setRangeBoxes==='function')setRangeBoxes(boxes);
   if(!minuteBars.length)return;
-  const now=nyParts(cursor),groups={RDR:{},ODR:{},Asia:{}};
+  const now=nyParts(cursor),groups={RDR:{},ADR:{},ODR:{},Asia:{}};
   const mins=s=>Number(s.slice(0,2))*60+Number(s.slice(3,5));
   const windows=[['RDR',mins(rangeSettings.rdrstart),mins(rangeSettings.rdrend)],
+    ['ADR',mins(rangeSettings.adrstart),mins(rangeSettings.adrend)],
     ['ODR',mins(rangeSettings.odrstart),mins(rangeSettings.odrend)],['Asia',mins(rangeSettings.asiastart),mins(rangeSettings.asiaend)]];
   for(const b of minuteBars){
     const p=nyParts(b.time);
@@ -245,12 +246,15 @@ function levelLines(){
   };
   for(const [name,days] of Object.entries(groups)){
     const [,start,end]=windows.find(w=>w[0]===name);
-    const valid=Object.entries(days).filter(([day,g])=>
-      (day<now.day||(day===now.day&&now.minute>=end)) &&
-      g.first>=start&&g.first<start+15
-    ).sort(([a],[b])=>b.localeCompare(a));
+    const nextDay=(()=>{const d=new Date(now.day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10)})();
+    const activeDay=start>end&&now.minute>=start?nextDay:now.day;
+    const valid=Object.entries(days).filter(([day,g])=>{
+      const complete=day<now.day||(day===now.day&&now.minute>=end);
+      const active=day===activeDay&&(start<end?now.minute>=start&&now.minute<end:now.minute>=start||now.minute<end);
+      return (complete||active)&&g.first>=start&&g.first<start+15;
+    }).sort(([a],[b])=>b.localeCompare(a));
     if(!valid.length)continue;
-    const g=valid[0][1];
+    const [rangeDay,g]=valid[0];
     add(g.high,name,'DR',name+' H');add(g.low,name,'DR',name+' L');
     const from=g.bars[0].time,to=minuteBars.at(-1).time+Number($('interval').value)*60;
     if(name==='Asia'){
@@ -259,8 +263,17 @@ function levelLines(){
         const next=i+1<g.bars.length?g.bars[i+1].time:to;
         boxes.push({name,kind:'DR',high:risingHigh,low:risingLow,from:bar.time,to:Math.max(bar.time+span,next)});
       });
+      const completed=rangeDay<now.day||(rangeDay===now.day&&now.minute>=end);
+      if(completed&&rangeSettings.asiadeviations==='true'){
+        const deviation=g.high-g.low,steps=Math.max(1,Math.min(10,Number(rangeSettings.asiadeviationmult)||2));
+        for(let n=1;n<=steps;n++){add(g.high+deviation*n,'Asia','DR','Asia +'+n+' deviation');add(g.low-deviation*n,'Asia','DR','Asia -'+n+' deviation')}
+      }
     }else boxes.push({name,kind:'DR',high:g.high,low:g.low,from,to});
-    if(name!=='Asia'){const body=rangeBodies(g.bars);add(body.bodyHigh,name,'IDR',name+' IDR H');add(body.bodyLow,name,'IDR',name+' IDR L');
+    if(name!=='Asia'){
+      const body=rangeBodies(g.bars);add(body.bodyHigh,name,'IDR',name+' IDR H');add(body.bodyLow,name,'IDR',name+' IDR L');
+      if(rangeSettings.showdrmid==='true')add((g.high+g.low)/2,name,'DR',name+' DR mid');
+      if(rangeSettings.showidrmid==='true')add((body.bodyHigh+body.bodyLow)/2,name,'IDR',name+' IDR mid');
+      if(rangeSettings.showrangeopen==='true')add(g.bars[0].open,name,'DR',name+' open');
       boxes.push({name,kind:'IDR',high:body.bodyHigh,low:body.bodyLow,from,to})}
   }
   if(typeof setRangeBoxes==='function')setRangeBoxes(boxes);

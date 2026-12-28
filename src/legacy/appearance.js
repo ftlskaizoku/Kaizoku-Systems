@@ -1,7 +1,7 @@
-const appearanceDefaults=()=>({version:3,
+const appearanceDefaults=()=>({version:4,
   candles:{up:'#58d4b8',down:'#ef8495',background:'#0b141d',grid:'#1b2d3a'},
-  ranges:Object.fromEntries(['RDR','ODR','Asia','IDR'].map(name=>[name,{
-    enabled:name!=='ODR',labels:true,box:true,opacity:name==='Asia'?18:12,color:name==='IDR'?'#9aa7b5':name==='Asia'?'#63c8d9':'#aab5c1',
+  ranges:Object.fromEntries(['RDR','ADR','ODR','Asia','IDR'].map(name=>[name,{
+    enabled:name==='RDR'||name==='ODR'||name==='Asia'||name==='IDR',labels:true,box:true,opacity:name==='Asia'?18:12,color:name==='IDR'?'#ef8495':name==='Asia'?'#63c8d9':'#aab5c1',
     width:1,style:2
   }])),plugins:{}
 });
@@ -84,7 +84,7 @@ let indicatorDefinitions=(window.ReplayIndicators||[]).filter(x=>x&&typeof x.id=
 function rangeAppearance(name,kind){return appearance.ranges[kind==='IDR'?'IDR':name]}
 function renderChartLegend(){
   const legend=$('chartlegend');legend.replaceChildren();
-  for(const name of ['RDR','ODR','Asia','IDR']){
+  for(const name of ['RDR','ADR','ODR','Asia','IDR']){
     const a=appearance.ranges[name],button=document.createElement('button'),dot=document.createElement('span');
     button.type='button';button.className='legend-item';button.setAttribute('aria-pressed',String(a.enabled));
     button.title='Toggle '+name+' lines. Save appearance in Chart indicators to keep the change.';
@@ -122,9 +122,9 @@ function buildAppearanceControls(){
   for(const [key,label] of [['up','Bull candle'],['down','Bear candle'],['background','Background'],['grid','Grid']]){
     appearanceField(candle,label,'color',appearance.candles[key],v=>appearance.candles[key]=v);
   }
-  for(const name of ['RDR','ODR','Asia','IDR']){
+  for(const name of ['RDR','ADR','ODR','Asia','IDR']){
     const a=appearance.ranges[name],box=document.createElement('div');box.className='trade';
-    const title=document.createElement('h4');title.textContent=name==='IDR'?'IDR lines for RDR and ODR':name+' high and low';
+    const title=document.createElement('h4');title.textContent=name==='IDR'?'IDR lines for RDR, ADR and ODR':name+' high and low';
     box.append(title);const fields=document.createElement('div');fields.className='fields';box.append(fields);ranges.append(box);
     appearanceField(fields,'Show lines','checkbox',a.enabled,v=>a.enabled=v);
     appearanceField(fields,'Show price labels','checkbox',a.labels,v=>a.labels=v);
@@ -214,8 +214,8 @@ $('indicatorfile').onchange=async()=>{
 function mergeAppearance(saved){
   const defaults=appearanceDefaults();if(!saved||typeof saved!=='object')return defaults;
   const ranges=Object.fromEntries(Object.keys(defaults.ranges).map(k=>[k,{...defaults.ranges[k],...saved.ranges?.[k]}]));
-  if(saved.version!==3){ranges.ODR.enabled=false;ranges.IDR.enabled=true;for(const k of Object.keys(ranges)){ranges[k].box=true;ranges[k].labels=true;ranges[k].color=defaults.ranges[k].color}}
-  return {version:3,candles:{...defaults.candles,...saved.candles},ranges,plugins:saved.plugins||{}};
+  if(saved.version!==4){ranges.ODR.enabled=true;ranges.ADR.enabled=false;ranges.IDR.enabled=true;for(const k of Object.keys(ranges)){ranges[k].box=true;ranges[k].labels=true;ranges[k].color=defaults.ranges[k].color}}
+  return {version:4,candles:{...defaults.candles,...saved.candles},ranges,plugins:saved.plugins||{}};
 }
 $('saveappearance').onclick=async()=>{
   try{await systemSave('settings','chartAppearance',appearance);$('appearancestatus').textContent='Appearance saved.'}

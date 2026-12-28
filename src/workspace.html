@@ -101,8 +101,11 @@
 <h3>Candles and background</h3><div id="candleappearance" class="fields"></div>
 <hr><h3>Session indicator settings</h3><p class="mut">Define the range windows in New York time. The replay calculates RDR/ODR/Asia and their IDR ranges from these windows.</p>
 <div class="fields"><label>RDR start<input id="rdrstart" type="time" value="09:30"></label><label>RDR end<input id="rdrend" type="time" value="10:30"></label>
+<label>ADR start<input id="adrstart" type="time" value="19:30"></label><label>ADR end<input id="adrend" type="time" value="20:30"></label>
 <label>ODR start<input id="odrstart" type="time" value="03:00"></label><label>ODR end<input id="odrend" type="time" value="04:00"></label>
-<label>Asia start<input id="asiastart" type="time" value="19:00"></label><label>Asia end<input id="asiaend" type="time" value="03:00"></label></div>
+<label>Asia start<input id="asiastart" type="time" value="19:00"></label><label>Asia end<input id="asiaend" type="time" value="00:01"></label>
+<label><input id="asiadeviations" type="checkbox"> Show Asia range deviations</label><label>Deviation steps<input id="asiadeviationmult" type="number" min="1" max="10" step="1" value="2"></label>
+<label><input id="showdrmid" type="checkbox" checked> Show DR midpoint</label><label><input id="showidrmid" type="checkbox" checked> Show IDR midpoint</label><label><input id="showrangeopen" type="checkbox" checked> Show session opening price</label></div>
 <button id="savesettings" class="primary">Save indicator settings</button><p id="systemstatus" role="status" class="mut"></p>
 <hr><h3>Session range appearance</h3><p class="mut">Show the range boundary lines and shaded chart area. DR and IDR have separate styles.</p>
 <div id="rangeappearance"></div>

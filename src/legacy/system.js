@@ -1,4 +1,5 @@
-const settingKeys=['rdrstart','rdrend','odrstart','odrend','asiastart','asiaend'];
+const settingKeys=['rdrstart','rdrend','adrstart','adrend','odrstart','odrend','asiastart','asiaend','asiadeviations','asiadeviationmult','showdrmid','showidrmid','showrangeopen'];
+const boolSettingKeys=new Set(['asiadeviations','showdrmid','showidrmid','showrangeopen']);
 let saveChain=Promise.resolve(),saveTimer=null,records=[],restoring=false;
 const systemMessage=t=>{$('systemstatus').textContent=t};
 async function systemSave(kind,id,data){return post('/api/system/save',{kind,id,data})}
@@ -18,8 +19,11 @@ function queueSnapshot(){
 }
 function applySettings(settings){
   if(!settings)return;
-  for(const k of settingKeys)if(/^\d\d:\d\d$/.test(settings[k]||'')){
-    rangeSettings[k]=settings[k];$(k).value=settings[k];
+  if(settings.asiadeviations===undefined&&settings.asiastart==='19:00'&&settings.asiaend==='03:00')settings={...settings,asiaend:'00:01'};
+  for(const k of settingKeys){
+    if(boolSettingKeys.has(k)&&settings[k]!==undefined){rangeSettings[k]=String(settings[k]);$(k).checked=settings[k]===true||settings[k]==='true'}
+    else if(k==='asiadeviationmult'&&Number(settings[k])>=1&&Number(settings[k])<=10){rangeSettings[k]=String(settings[k]);$(k).value=String(settings[k])}
+    else if(/^\d\d:\d\d$/.test(settings[k]||'')){rangeSettings[k]=settings[k];$(k).value=settings[k]}
   }
 }
 function showDrawings(){
@@ -92,7 +96,7 @@ async function reloadSystem(){
   }
 }
 $('savesettings').onclick=async()=>{
-  const s=Object.fromEntries(settingKeys.map(k=>[k,$(k).value]));
+  const s=Object.fromEntries(settingKeys.map(k=>[k,boolSettingKeys.has(k)?String($(k).checked):$(k).value]));
   if(settingKeys.some(k=>!s[k])||s.rdrstart===s.rdrend||s.odrstart===s.odrend||s.asiastart===s.asiaend){
     systemMessage('Choose distinct start and end times.');return;
   }
