@@ -116,7 +116,12 @@
 <section id="appearance" class="tab" hidden><article>
 <h2>Chart indicators</h2><p class="mut">Customize the local replay chart. Settings are saved on this computer.</p>
 <h3>Candles and background</h3><div id="candleappearance" class="fields"></div>
-<hr><h3>Session ranges</h3><p class="mut">Choose which lines to display and how they look. DR and IDR have separate styles.</p>
+<hr><h3>Session indicator settings</h3><p class="mut">Define the range windows in New York time. The replay calculates RDR/ODR/Asia and their IDR ranges from these windows.</p>
+<div class="fields"><label>RDR start<input id="rdrstart" type="time" value="09:30"></label><label>RDR end<input id="rdrend" type="time" value="10:30"></label>
+<label>ODR start<input id="odrstart" type="time" value="03:00"></label><label>ODR end<input id="odrend" type="time" value="04:00"></label>
+<label>Asia start<input id="asiastart" type="time" value="19:00"></label><label>Asia end<input id="asiaend" type="time" value="03:00"></label></div>
+<button id="savesettings" class="primary">Save indicator settings</button><p id="systemstatus" role="status" class="mut"></p>
+<hr><h3>Session range appearance</h3><p class="mut">Show the range boundary lines and shaded chart area. DR and IDR have separate styles.</p>
 <div id="rangeappearance"></div>
 <hr><h3>Local custom indicators</h3>
 <p class="mut">Enable indicators registered in <code>custom-indicators.js</code>. The included moving average is an example. Edit the file and refresh the page to load your own JavaScript indicators.</p>
@@ -128,12 +133,6 @@
 <section id="system" class="tab" hidden><article>
 <h2>Workspace storage</h2><p class="mut">Your journal and workspace records are saved to the configured database. Built-in replay progress is saved automatically.</p>
 <div class="actions"><a class="primary" href="/api/backup">Download complete backup</a></div>
-<h3>Indicator settings</h3><p>Session times use New York time.</p>
-<div class="fields">
-<label>RDR start<input id="rdrstart" type="time" value="09:30"></label><label>RDR end<input id="rdrend" type="time" value="10:30"></label>
-<label>ODR start<input id="odrstart" type="time" value="03:00"></label><label>ODR end<input id="odrend" type="time" value="04:00"></label>
-<label>Asia start<input id="asiastart" type="time" value="19:00"></label><label>Asia end<input id="asiaend" type="time" value="03:00"></label>
-</div><button id="savesettings">Save indicator settings</button>
 <hr><h3>Saved sessions and layouts</h3>
 <label>Snapshot name<input id="snapshotname" placeholder="London replay review"></label>
 <div class="actions"><button id="savesession">Save session</button><button id="savelayout">Save layout</button></div>
@@ -146,7 +145,6 @@
 <p>Run a basic range breakout test on cached minutes. It enters on the next minute after a completed RDR close outside the range, with the opposite edge as stop and a 2R target. This test excludes Asia, retest and ZMB filters.</p>
 <div class="fields"><label>First UTC date<input id="runfirst" type="date" value="2021-01-04"></label><label>Last UTC date<input id="runlast" type="date" value="2021-01-12"></label></div>
 <button id="runtest">Run and save test</button><div id="runitems"></div>
-<p id="systemstatus" role="status" class="mut"></p>
 </article></section>
 <section id="journal" class="tab" hidden><div class="layout"><article><h2 id="formtitle">Record a trade</h2><p class="mut">Enter your own TradingView replay results and observations. Screenshots are optional.</p><form id="tradeform">
 <div class="fields">

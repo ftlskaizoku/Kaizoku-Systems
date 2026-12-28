@@ -1,7 +1,7 @@
-const appearanceDefaults=()=>({version:2,
+const appearanceDefaults=()=>({version:3,
   candles:{up:'#58d4b8',down:'#ef8495',background:'#0b141d',grid:'#1b2d3a'},
   ranges:Object.fromEntries(['RDR','ODR','Asia','IDR'].map(name=>[name,{
-    enabled:name==='RDR'||name==='Asia',labels:false,box:false,opacity:15,color:name==='IDR'?'#ef8495':name==='Asia'?'#e8b96b':'#7daaf0',
+    enabled:name!=='ODR',labels:true,box:true,opacity:name==='Asia'?18:12,color:name==='IDR'?'#9aa7b5':name==='Asia'?'#63c8d9':'#aab5c1',
     width:1,style:2
   }])),plugins:{}
 });
@@ -171,8 +171,8 @@ function renderCustomIndicators(){
 function mergeAppearance(saved){
   const defaults=appearanceDefaults();if(!saved||typeof saved!=='object')return defaults;
   const ranges=Object.fromEntries(Object.keys(defaults.ranges).map(k=>[k,{...defaults.ranges[k],...saved.ranges?.[k]}]));
-  if(saved.version!==2){ranges.ODR.enabled=false;ranges.IDR.enabled=false}
-  return {version:2,candles:{...defaults.candles,...saved.candles},ranges,plugins:saved.plugins||{}};
+  if(saved.version!==3){ranges.ODR.enabled=false;ranges.IDR.enabled=true;for(const k of Object.keys(ranges)){ranges[k].box=true;ranges[k].labels=true;ranges[k].color=defaults.ranges[k].color}}
+  return {version:3,candles:{...defaults.candles,...saved.candles},ranges,plugins:saved.plugins||{}};
 }
 $('saveappearance').onclick=async()=>{
   try{await systemSave('settings','chartAppearance',appearance);$('appearancestatus').textContent='Appearance saved.'}

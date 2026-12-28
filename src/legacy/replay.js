@@ -254,8 +254,14 @@ function levelLines(){
     if(!valid.length)continue;
     const g=valid[0][1];
     add(g.high,name,'DR',name+' H');add(g.low,name,'DR',name+' L');
-    const from=g.bars[0].time,to=g.bars.at(-1).time;
-    boxes.push({name,kind:'DR',high:g.high,low:g.low,from,to});
+    const from=g.bars[0].time,to=minuteBars.at(-1).time+Number($('interval').value)*60;
+    if(name==='Asia'){
+      let risingHigh=-Infinity,risingLow=Infinity;const span=Number($('interval').value)*60;
+      g.bars.forEach((bar,i)=>{risingHigh=Math.max(risingHigh,bar.high);risingLow=Math.min(risingLow,bar.low);
+        const next=i+1<g.bars.length?g.bars[i+1].time:to;
+        boxes.push({name,kind:'DR',high:risingHigh,low:risingLow,from:bar.time,to:Math.max(bar.time+span,next)});
+      });
+    }else boxes.push({name,kind:'DR',high:g.high,low:g.low,from,to});
     if(name!=='Asia'){const body=rangeBodies(g.bars);add(body.bodyHigh,name,'IDR',name+' IDR H');add(body.bodyLow,name,'IDR',name+' IDR L');
       boxes.push({name,kind:'IDR',high:body.bodyHigh,low:body.bodyLow,from,to})}
   }
