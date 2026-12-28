@@ -206,7 +206,16 @@ async function renderReviewAnalytics(closed){
     const byTrade=new Map(rows.filter(r=>r.data.tradeId).map(r=>[r.data.tradeId,r.data.values]));
     const groups={'All checkpoints confirmed':[],'At least one checkpoint marked No':[],'Incomplete review':[],'No linked review':[]};
     for(const t of closed){
-      const v=byTrade.get(t.id);
+      const linked=byTrade.get(t.id);
+      const answer=(value,yes,no)=>value===yes?'Yes':no.includes(value)?'No':'Unreviewed';
+      const manual=t.structure||t.zone?{
+        checkasia:['High','Low','Both'].includes(t.asia)?'Yes':t.asia==='None'?'No':'Unreviewed',
+        checkdr:['Above DR','Below DR','Above IDR','Below IDR'].includes(t.dr)?'Yes':t.dr==='None'?'No':'Unreviewed',
+        checkstructure:answer(t.structure,'Yes',['No']),checkzone:answer(t.zone,'Yes',['No']),
+        checkzmb:t.zmb==='Aligned'?'Yes':t.zmb==='Not aligned'?'No':t.zmb==='Not used'?'Not used':'Unreviewed',
+        checkreject:t.retest==='Confirmed'?'Yes':['Touch only','Failed'].includes(t.retest)?'No':'Unreviewed'
+      }:null;
+      const v=linked||manual;
       if(!v){groups['No linked review'].push(t);continue}
       const checks=[v.checkasia,v.checkdr,v.checkstructure,v.checkzone,v.checkzmb,v.checkreject];
       const key=checks.includes('No')?'At least one checkpoint marked No':

@@ -14,6 +14,8 @@ export async function importDay(day:string){
   let status='ok',detail='';
   try{
     const response=await fetch(url,{cache:'no-store',signal:AbortSignal.timeout(25000)});
+    if(response.status===429)throw Error('Dukascopy rate limit (HTTP 429). Pause downloads and try again later.')
+    if(response.status===403)throw Error('Dukascopy denied access (HTTP 403). Check provider access before retrying.')
     if(response.status===404){status='empty';detail='HTTP 404'}
     else if(!response.ok)throw Error('Provider HTTP '+response.status);
     else{

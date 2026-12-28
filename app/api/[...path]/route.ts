@@ -9,7 +9,7 @@ import { exportWorkspace } from '@/lib/backup';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const kinds=['sessions','settings','strategies','layouts','runs','reviews'];
-const fields=['date','symbol','session','side','setup','asia','dr','retest','zmb','result','notes','image'];
+const fields=['date','symbol','session','side','setup','asia','dr','retest','zmb','structure','zone','result','notes','image'];
 const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
 function trade(row:Record<string,unknown>){
   if(!row||typeof row!=='object')throw Error('Invalid trade');

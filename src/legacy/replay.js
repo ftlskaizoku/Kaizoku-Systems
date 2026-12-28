@@ -16,6 +16,7 @@ $('histlast').max=$('histlast').value;
 $('replaydate').value='2021-01-04T12:00';
 async function get(path){const r=await fetch(path);const v=await r.json();if(!r.ok)throw Error(v.error);return v}
 let downloadRunning=false,downloadStop=false;
+$('openmanualjournal').onclick=()=>document.querySelector('[data-tab="journal"]').click();
 async function historyStatus(){
   try{
     const s=await get('/api/history/status');
@@ -37,18 +38,18 @@ $('histstart').onclick=async()=>{
   for(let t=first;t<=last;t+=86400000)if(new Date(t).getUTCDay()!==6)days.push(new Date(t).toISOString().slice(0,10));
   downloadRunning=true;downloadStop=false;$('histstart').disabled=true;$('histstop').disabled=false;
   $('histprogress').max=days.length||1;$('histprogress').value=0;
-  let failures=0,consecutive=0;
+  let failures=0,consecutive=0,lastError='';
   try{
     for(let i=0;i<days.length&&!downloadStop;i++){
       $('histstatus').textContent='Downloading '+days[i]+' · '+i+'/'+days.length+' days';
       try{await post('/api/history/import-day',{day:days[i]});consecutive=0}
-      catch(e){failures++;consecutive++;$('histstatus').textContent=days[i]+' · '+e.message;if(consecutive>=3)break}
+      catch(e){failures++;consecutive++;lastError=e.message;$('histstatus').textContent=days[i]+' · '+e.message;if(/429|rate.limit/i.test(e.message)||consecutive>=3)break}
       $('histprogress').value=i+1;
       await new Promise(r=>setTimeout(r,1500));
     }
   }finally{
     downloadRunning=false;$('histstart').disabled=false;$('histstop').disabled=true;
-    $('histstatus').textContent=(downloadStop?'Stopped':consecutive>=3?'Provider unavailable. Retry later.':'Download finished')+' · '+failures+' failed days';
+    $('histstatus').textContent=(downloadStop?'Stopped':consecutive?'Download stopped. '+lastError+' Retry later.':'Download finished')+' · '+failures+' failed days';
   }
 };
 $('histstop').onclick=()=>{downloadStop=true;$('histstatus').textContent='Stopping after the current day.'};

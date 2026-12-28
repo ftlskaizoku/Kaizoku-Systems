@@ -24,7 +24,7 @@
 <button data-tab="system" aria-label="Workspace storage" title="Workspace storage"><svg class="icon" aria-hidden="true"><use href="#i-db"/></svg><span>Workspace storage</span></button>
 <button data-tab="setup" aria-label="TradingView setup" title="TradingView setup"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span>TradingView setup</span></button>
 </nav>
-<div class="sidebar-footer"><span class="local-indicator"></span><div><strong>Local workspace</strong><small>SQLite storage</small></div></div>
+<div class="sidebar-footer"><span class="local-indicator"></span><div><strong>Private workspace</strong><small>Workspace storage</small></div></div>
 </aside>
 <div class="main-shell">
 <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span class="crumb-divider">/</span><strong id="currentpage">Gold replay</strong></div>
@@ -35,6 +35,7 @@
 <div class="page-heading"><div><div class="eyebrow">Market replay</div><h1>Gold replay</h1><p class="mut">Review price action and record your strategy decisions.</p></div><span class="market-badge"><span></span> XAUUSD</span></div>
 <div class="terminal-grid"><div class="chart-column"><article class="chart-card">
 <div class="chart-heading"><div class="instrument"><div class="instrument-icon">Au</div><div><h2>XAUUSD</h2><p class="mut">Gold / US Dollar · Dukascopy</p></div></div><div class="quote-block"><span>Last close</span><strong id="chartquote">—</strong></div></div>
+<div class="trade"><h3>Manual backtesting</h3><p class="mut">Use TradingView Bar Replay with your own indicators, then record your decisions here. No candle download is needed for the journal.</p><div class="actions"><a class="primary" href="https://www.tradingview.com/chart/?symbol=OANDA%3AXAUUSD" target="_blank" rel="noopener noreferrer">Open TradingView</a><button id="openmanualjournal">Record a trade</button></div></div>
 <div id="chartlegend" class="chart-legend" aria-label="Range line visibility"></div>
 <div class="fields replay-fields"><label>Replay start (UTC)<input id="replaydate" type="datetime-local"></label>
 <label>Chart interval<select id="interval"><option value="1">M1</option><option value="5" selected>M5</option><option value="15">M15</option><option value="60">H1</option></select></label>
@@ -42,14 +43,14 @@
 <label>Assumed spread (price units)<input id="spread" type="number" min="0" step="any" value="0.30"></label></div>
 <div class="playback-row">
 <div class="actions"><button id="loadreplay" class="primary">Load start</button><button id="playreplay">Play</button><button id="stepreplay">Step forward</button></div>
-<p id="replaystatus" class="chart-status mut">Download data to begin.</p>
+<p id="replaystatus" class="chart-status mut">The built-in replay needs historical candles. Manual journaling is available without them.</p>
 </div><div id="goldchart"></div>
 <p class="chart-caption mut">Bid prices · Local RDR, ODR and Asia calculations</p>
-<details id="downloadpanel"><summary>Historical data</summary>
+<details id="downloadpanel"><summary>Built-in replay · Historical data</summary>
 <div class="fields"><label>First day<input id="histfirst" type="date" value="2021-01-01"></label><label>Last day<input id="histlast" type="date"></label></div>
 <div class="actions"><button id="histstart" class="primary">Download history</button><button id="histstop">Stop download</button></div>
 <progress id="histprogress" value="0" max="1"></progress><p id="histstatus" class="mut"></p>
-<p class="mut">Daily files are cached locally. Large ranges take time and disk space. Failed days can be retried by downloading the same range again.</p></details>
+<p class="mut">Optional for manual TradingView backtesting. Candles are saved in workspace storage. Start with a short weekday range. Provider limits may interrupt downloads.</p></details>
 </article>
 <article class="execution-card">
 <h2>Position controls</h2><p class="mut">Simulate an entry using your planned stop and target.</p>
@@ -111,7 +112,7 @@
 <p id="appearancestatus" role="status" class="mut"></p>
 </article></section>
 <section id="system" class="tab" hidden><article>
-<h2>Workspace storage</h2><p class="mut">Saved locally in system.sqlite3. Replay progress and open positions are saved automatically.</p>
+<h2>Workspace storage</h2><p class="mut">Your journal and workspace records are saved to the configured database. Built-in replay progress is saved automatically.</p>
 <div class="actions"><a class="primary" href="/api/backup">Download complete backup</a></div>
 <h3>Indicator settings</h3><p>Session times use New York time.</p>
 <div class="fields">
@@ -133,7 +134,7 @@
 <button id="runtest">Run and save test</button><div id="runitems"></div>
 <p id="systemstatus" role="status" class="mut"></p>
 </article></section>
-<section id="journal" class="tab" hidden><div class="layout"><article><h2 id="formtitle">Record a trade</h2><form id="tradeform">
+<section id="journal" class="tab" hidden><div class="layout"><article><h2 id="formtitle">Record a trade</h2><p class="mut">Enter your own TradingView replay results and observations. Screenshots are optional.</p><form id="tradeform">
 <div class="fields">
 <label>Date and time<input type="datetime-local" name="date" required></label>
 <label>Symbol<input name="symbol" value="XAUUSD" required></label>
@@ -145,6 +146,8 @@
 <label>Retest and rejection<select name="retest"><option>Unknown</option><option>Confirmed</option><option>Touch only</option><option>Failed</option></select></label>
 <label>ZMB alignment<select name="zmb"><option>Unknown</option><option>Aligned</option><option>Not aligned</option><option>Not used</option></select></label>
 <label>Net result in R<input name="result" type="number" step="any" placeholder="Blank if open"></label>
+<label>Direction and structure agree<select name="structure"><option>Unknown</option><option>Yes</option><option>No</option><option>Unclear</option></select></label>
+<label>Pullback to relevant zone<select name="zone"><option>Unknown</option><option>Yes</option><option>No</option><option>Unclear</option></select></label>
 </div>
 <label>Notes<textarea name="notes" rows="3" placeholder="Entry, stop, target, candle close and observations"></textarea></label>
 <label>Chart screenshot<input id="imagefile" type="file" accept="image/png,image/jpeg,image/webp"></label>
