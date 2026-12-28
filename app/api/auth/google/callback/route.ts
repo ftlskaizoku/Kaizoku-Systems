@@ -15,19 +15,48 @@ export async function GET(req:NextRequest){
   if(!config)return finish('google_unavailable');
   const flow=openOAuth(req.cookies.get(FLOW_COOKIE)?.value),params=req.nextUrl.searchParams;
   if(!flow||typeof flow.state!=='string'||typeof flow.nonce!=='string'||typeof flow.verifier!=='string'||
-    !params.get('state')||!equal(flow.state,params.get('state')!))return finish('google_failed');
+    !params.get('state')||!equal(flow.state,params.get('state')!)){
+    console.warn('Google OAuth: state or flow cookie rejected');
+    return finish('google_state');
+  }
   if(params.has('error'))return finish('google_denied');
   const code=params.get('code');if(!code||code.length>2048)return finish('google_failed');
+  let idToken:string;
   try{
     const response=await fetch('https://oauth2.googleapis.com/token',{method:'POST',cache:'no-store',
       headers:{'Content-Type':'application/x-www-form-urlencoded'},
       body:new URLSearchParams({code,client_id:config.clientId,client_secret:config.clientSecret,
         redirect_uri:config.redirectUri,grant_type:'authorization_code',code_verifier:flow.verifier}),
       signal:AbortSignal.timeout(15000)});
-    if(!response.ok)return finish('google_failed');
+    if(!response.ok){
+      let reason='unknown';
+      try{
+        const body=await response.json();
+        if(['invalid_client','invalid_grant','redirect_uri_mismatch','unauthorized_client','invalid_request'].includes(body.error))reason=body.error;
+      }catch{}
+      console.warn('Google OAuth: token exchange rejected', {status:response.status,reason});
+      return finish('google_exchange');
+    }
     const tokens=await response.json();
-    const identity=await verifyGoogleToken(tokens.id_token,flow.nonce,config.clientId);
+    idToken=tokens.id_token;
+  }catch{
+    console.warn('Google OAuth: token exchange unavailable');
+    return finish('google_exchange');
+  }
+  let identity:{sub:string,email:string};
+  try{
+    identity=await verifyGoogleToken(idToken,flow.nonce,config.clientId);
+  }catch(e){
+    const known=['Invalid token','Invalid token header','Invalid signing key','Invalid signature','Invalid identity claims','Google keys unavailable','Invalid Google keys'];
+    const reason=e instanceof Error&&known.includes(e.message)?e.message:'verification unavailable';
+    console.warn('Google OAuth: identity rejected', {reason});
+    return finish('google_identity');
+  }
+  try{
     if(!await bindOwner(identity))return finish('google_not_allowed');
-    return finish(undefined,makeSession({provider:'google',...identity}));
-  }catch{return finish('google_failed')}
+  }catch{
+    console.warn('Google OAuth: owner database unavailable');
+    return finish('google_storage');
+  }
+  return finish(undefined,makeSession({provider:'google',...identity}));
 }

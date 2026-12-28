@@ -7,6 +7,10 @@ const errors:Record<string,string>={
   google_unavailable:'Google sign-in is not configured yet.',
   google_denied:'Google sign-in was cancelled.',
   google_not_allowed:'This Google account is not authorized for the private workspace.',
+  google_state:'The sign-in request expired or its cookie was rejected. Start again from this site.',
+  google_exchange:'Google could not complete the code exchange. Check the OAuth client ID, secret and redirect URI in Vercel.',
+  google_identity:'The Google identity token could not be verified. Try again and check the Vercel function logs if it persists.',
+  google_storage:'The workspace database could not be reached. Check DATABASE_URL and the Neon connection in Vercel.',
   google_failed:'Google sign-in could not be verified. Please try again.'
 };
 export default async function Login({searchParams}:{searchParams:Promise<{error?:string}>}){
