@@ -1,6 +1,55 @@
 # Kaizoku Systems
 
-Private XAUUSD replay, strategy review and trade journal workspace. Built with Next.js App Router, React, TypeScript and TradingView Lightweight Charts. The existing chart engine and interface are preserved as browser scripts, served through authenticated routes. Pine scripts still run in TradingView.
+Kaizoku Systems is a private workspace for manually backtesting XAUUSD (gold), reviewing the Asia → DR/IDR → ZMB setup, and keeping a trade journal. It combines a candle replay chart with strategy checklists and statistics so the trader can review decisions over time.
+
+## What you can do
+
+- Download or import XAUUSD candles, choose a replay start, and step through price action at your own pace.
+- Review Asia, DR and IDR ranges, mark levels, and record your own structure, zone, rejection and ZMB observations.
+- Plan stops and targets, simulate positions during replay, and record trades and screenshots in the journal.
+- Explore win rate, net R, expectancy, drawdown and results by session or strategy review.
+- Save replay sessions, chart settings, strategy versions and workspace backups.
+- Sign in with Google or an optional password to access the private workspace.
+
+The trader makes the setup and entry decisions. The strategy review provides prompts and candle observations. It does not place live orders or automatically validate the ZMB formula. The local chart supports JavaScript indicators. Pine indicators run in TradingView, where you can also use Bar Replay and record results in Kaizoku.
+
+## How it was built
+
+| Component | Technology | Role |
+| --- | --- | --- |
+| Web application | Next.js 16, React, TypeScript | Pages, sign-in, server routes and deployment |
+| Chart | TradingView Lightweight Charts | Local candlesticks and chart levels |
+| Workspace interface | HTML, CSS, browser JavaScript | Replay controls, checklists, journal and analytics |
+| Storage | PostgreSQL on Neon | Production candles, trades, settings and saved sessions |
+| Local development | SQLite | Optional database when no development `DATABASE_URL` is set |
+| Authentication | Google OAuth, signed cookies | Owner sign-in and private API access |
+| Hosting | Vercel | Runs the Next.js application from the GitHub repository |
+
+The browser loads the authenticated workspace and requests candles from Next.js API routes. Those routes read and write PostgreSQL in production. Historical downloads are saved in the database, and the replay reveals candles as you advance. Strategy reviews and journal entries are stored separately from the market data.
+
+## Getting started
+
+Use Node.js 22 and npm. Clone the repository, then run the following from its root.
+
+```bash
+npm ci
+cp .env.example .env.local
+npm run dev
+```
+
+On PowerShell, use `Copy-Item .env.example .env.local` for the copy step. Configure `SESSION_SECRET` and either Google sign-in or `APP_PASSWORD` in `.env.local` before signing in. See the authentication instructions below. Open `http://localhost:3000`.
+
+For local SQLite, remove the example `DATABASE_URL` value or leave it empty. For a production-style local database, replace it with a valid PostgreSQL connection string. Run `npm run build` to check the production build.
+
+## Manual backtesting workflow
+
+1. Open **Gold replay → Download Dukascopy history**.
+2. Choose **EV Trading Labs · free Dukascopy-derived M5** and select a closed-year date range. Keep the tab open while candles are saved.
+3. Select **M5 candles**, choose a UTC replay start, and click **Load start**.
+4. Use **Step forward** or **Play**. Review the Asia break, DR/IDR close, structure, pullback and rejection yourself.
+5. Save a strategy review or record a trade. Open **Analytics** to review the journal statistics.
+
+The free source is a third-party aggregation of Dukascopy ticks. Its current year requires a provider account, and M5 bars do not reveal the order of price movements within each candle. See **Data and replay** for source limitations and optional imports.
 
 ## Hosting
 
