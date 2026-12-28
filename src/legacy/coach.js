@@ -63,9 +63,9 @@ function visibleRange(day,start,end,overnight){
   }
   const now=nyParts(cursor);
   const expected=a>z?1440-a+z:z-a;
-  if(now.day!==day||now.minute<z||list.length<expected*.9||!list.length)return null;
+  if(now.day!==day||now.minute<z||list.length<(expected/activeDataFrame)*.9||!list.length)return null;
   const first=list[0].p,last=list.at(-1).p;
-  if(first.minute<a||first.minute>a+3||last.minute<z-4||last.minute>=z)return null;
+  if(first.minute<a||first.minute>a+Math.max(3,activeDataFrame-1)||last.minute<z-activeDataFrame||last.minute>=z)return null;
   let high=-Infinity,low=Infinity;
   for(const {b} of list){
     high=Math.max(high,b.high);low=Math.min(low,b.low);
@@ -89,12 +89,12 @@ function evidenceFor(day,range,type){
     const span=Number($('interval').value)*60,groups=new Map();
     for(const b of minuteBars){
       const p=nyParts(b.time),t=Math.floor(b.time/span)*span;
-      if(p.day!==day||p.minute<drEnd||t+span<=asiaBreak.time||t+span>cursor+60)continue;
+      if(p.day!==day||p.minute<drEnd||t+span<=asiaBreak.time||t+span>cursor+activeDataFrame*60)continue;
       let g=groups.get(t);if(!g)g={count:0,close:b.close};
       g.count++;g.close=b.close;groups.set(t,g);
     }
     for(const [time,g] of groups){
-      if(g.count!==span/60)continue;
+      if(g.count!==span/(activeDataFrame*60))continue;
       const high=type==='IDR'?dr.bodyHigh:dr.high,low=type==='IDR'?dr.bodyLow:dr.low;
       if(g.close>high||g.close<low){drBreak={side:g.close>high?'Above':'Below',time:time+span,close:g.close};break}
     }

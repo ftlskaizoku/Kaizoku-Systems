@@ -8,6 +8,21 @@ const candles=chart.addSeries(LightweightCharts.CandlestickSeries,{
 });
 let minuteBars=[],cursor=null,playing=false,busy=false,timer=null,position=null,lines=[];
 let drawings=[],drawingLines=[];
+const dataFrame=()=>Number($('dataframe').value)===5?5:1;
+function setDataFrame(frame){
+  if(position){$('replaystatus').textContent='Close the position before changing data resolution.';$('dataframe').value=String(activeDataFrame);return false}
+  if(typeof flushCoach==='function')flushCoach().catch(()=>{});
+  pause();activeDataFrame=Number(frame)===5?5:1;$('dataframe').value=String(activeDataFrame);
+  const one=$('interval').querySelector('[value="1"]');one.disabled=activeDataFrame===5;
+  if(activeDataFrame===5&&$('interval').value==='1')$('interval').value='5';
+  minuteBars=[];cursor=null;candles.setData([]);levelLines();
+  if(typeof restoreCoach==='function')restoreCoach(null);
+  $('replaystatus').textContent='Select a UTC start and click Load start.';
+  historyStatus();return true;
+}
+let activeDataFrame=5;
+$('interval').querySelector('[value="1"]').disabled=true;
+$('dataframe').onchange=()=>setDataFrame(dataFrame());
 let rangeSettings={rdrstart:'09:30',rdrend:'10:30',odrstart:'03:00',odrend:'04:00',asiastart:'19:00',asiaend:'03:00'};
 const utcInput=d=>new Date(d).toISOString().slice(0,16);
 const yesterday=new Date(Date.now()-86400000);
@@ -19,6 +34,7 @@ let downloadRunning=false,downloadStop=false;
 $('openmanualjournal').onclick=()=>document.querySelector('[data-tab="journal"]').click();
 function openDataPanel(id){
   const panel=$(id);panel.open=true;
+  if(id==='downloadpanel')$('histframe').value=String(activeDataFrame);
   panel.scrollIntoView({behavior:'smooth',block:'center'});
   panel.querySelector('summary').focus({preventScroll:true});
 }
@@ -26,8 +42,8 @@ $('opendownload').onclick=()=>openDataPanel('downloadpanel');
 $('openimport').onclick=()=>openDataPanel('importpanel');
 async function historyStatus(){
   try{
-    const s=await get('/api/history/status');
-    const range=s.bars?' · '+s.bars.toLocaleString()+' minutes · '+utcInput(s.first*1000).slice(0,10)+' to '+utcInput(s.last*1000).slice(0,10)+' UTC':' · no cached bars';
+    const s=await get('/api/history/status?frame='+dataFrame());
+    const range=s.bars?' · '+s.bars.toLocaleString()+' candles · '+utcInput(s.first*1000).slice(0,10)+' to '+utcInput(s.last*1000).slice(0,10)+' UTC':' · no cached bars';
     if(!downloadRunning){
       $('histprogress').max=1;$('histprogress').value=s.bars?1:0;
       $('histstatus').textContent='Database ready'+range+' · '+s.failed_days+' failed days';
@@ -37,25 +53,27 @@ async function historyStatus(){
 }
 $('histstart').onclick=async()=>{
   if(downloadRunning)return;
+  const frame=Number($('histframe').value);
   const first=Date.parse($('histfirst').value+'T00:00:00Z'),last=Date.parse($('histlast').value+'T00:00:00Z');
   if(!Number.isFinite(first)||!Number.isFinite(last)||first>last||last>=Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00Z')||last-first>11000*86400000){
     $('histstatus').textContent='Choose a valid past range of up to 30 years.';return;
   }
+  if(frame!==activeDataFrame&&!setDataFrame(frame))return;
   const days=[];
   for(let t=first;t<=last;t+=86400000)if(new Date(t).getUTCDay()!==6)days.push(new Date(t).toISOString().slice(0,10));
-  downloadRunning=true;downloadStop=false;$('histstart').disabled=true;$('histstop').disabled=false;
+  downloadRunning=true;downloadStop=false;$('histstart').disabled=true;$('histstop').disabled=false;$('histframe').disabled=true;
   $('histprogress').max=days.length||1;$('histprogress').value=0;
   let failures=0,consecutive=0,lastError='';
   try{
     for(let i=0;i<days.length&&!downloadStop;i++){
       $('histstatus').textContent='Downloading '+days[i]+' · '+i+'/'+days.length+' days';
-      try{await post('/api/history/import-day',{day:days[i]});consecutive=0}
+      try{await post('/api/history/import-day',{day:days[i],frame});consecutive=0}
       catch(e){failures++;consecutive++;lastError=e.message;$('histstatus').textContent=days[i]+' · '+e.message;if(/429|rate.limit/i.test(e.message)||consecutive>=3)break}
       $('histprogress').value=i+1;
       await new Promise(r=>setTimeout(r,1500));
     }
   }finally{
-    downloadRunning=false;$('histstart').disabled=false;$('histstop').disabled=true;
+    downloadRunning=false;$('histstart').disabled=false;$('histstop').disabled=true;$('histframe').disabled=false;
     $('histstatus').textContent=(downloadStop?'Stopped':consecutive?'Download stopped. '+lastError+' Retry later.':'Download finished')+' · '+failures+' failed days';
   }
 };
@@ -89,7 +107,7 @@ function csvMinuteTime(text){
 }
 $('importcandles').onclick=async()=>{
   const file=$('candlecsv').files[0],status=$('csvstatus');
-  if(!file||!$('csvbidconfirm').checked){status.textContent='Choose a file and confirm XAUUSD M1 bid UTC first.';return}
+  if(!file||!$('csvbidconfirm').checked){status.textContent='Choose a file and confirm its XAUUSD bid UTC resolution first.';return}
   if(file.size>50_000_000){status.textContent='Use CSV files under 50 MB, such as monthly exports.';return}
   $('importcandles').disabled=true;let added=0,skipped=0;
   try{
@@ -107,12 +125,15 @@ $('importcandles').onclick=async()=>{
         return {time:csvMinuteTime(cells[ti]||''),open,high,low,close,volume};
       }catch(e){throw Error('Row '+(i+2)+': '+e.message)}
     });
+    const frame=Number($('csvframe').value);
+    if(bars.some(b=>b.time%(frame*60)!==0))throw Error('Candle timestamps do not align with the selected resolution.');
     for(let i=0;i<bars.length;i+=500){
-      const result=await post('/api/history/import-csv',{bars:bars.slice(i,i+500)});
+      const result=await post('/api/history/import-csv',{frame,bars:bars.slice(i,i+500)});
       added+=result.inserted;skipped+=result.skipped;
       status.textContent='Processed '+Math.min(i+500,bars.length)+' / '+bars.length+' candles';
     }
-    status.textContent='Imported '+added+' candles; kept '+skipped+' existing candles.';await historyStatus();
+    status.textContent='Imported '+added+' candles; kept '+skipped+' existing candles.';
+    if(!position&&activeDataFrame!==frame)setDataFrame(frame);else await historyStatus();
   }catch(e){status.textContent=e.message+' · '+added+' candles imported before stopping.'}
   finally{$('importcandles').disabled=false}
 };
@@ -200,7 +221,7 @@ function draw(fit=false){
     from:Math.max(0,chartBars.length-120),to:chartBars.length+6
   });
   else chart.timeScale().scrollToRealTime();
-  if(cursor!==null)$('replaystatus').textContent='Replay time '+utcInput(cursor*1000).replace('T',' ')+' UTC · '+minuteBars.at(-1).close.toFixed(3);
+  if(cursor!==null)$('replaystatus').textContent='Bar closed '+utcInput((cursor+activeDataFrame*60)*1000).replace('T',' ')+' UTC · '+minuteBars.at(-1).close.toFixed(3);
   if(typeof renderCoach==='function')renderCoach();
   if(typeof renderCustomIndicators==='function')renderCustomIndicators();
   if(typeof queueSnapshot==='function')queueSnapshot();
@@ -212,7 +233,7 @@ $('loadreplay').onclick=async()=>{
   try{
     const target=Date.parse($('replaydate').value+'Z')/1000;
     if(!Number.isFinite(target))throw Error('Choose a UTC start time.');
-    const data=await get('/api/history/bars?before='+target+'&limit=5000');
+    const data=await get('/api/history/bars?before='+(target-activeDataFrame*60)+'&limit=5000&frame='+activeDataFrame);
     if(!data.length||target-data.at(-1).time>7*86400)throw Error('No cached bars near this date. Download the range first.');
     minuteBars=data;cursor=data.at(-1).time;draw(true);$('downloadpanel').open=false;
   }catch(e){$('replaystatus').textContent=e.message}
@@ -249,7 +270,7 @@ async function step(){
   busy=true;
   try{
     const span=Number($('interval').value)*60;
-    const next=await get('/api/history/bars?after='+cursor+'&limit='+Math.max(60,span));
+    const next=await get('/api/history/bars?after='+cursor+'&limit='+Math.max(60,span)+'&frame='+activeDataFrame);
     if(!next.length){pause();$('replaystatus').textContent='End of cached history.';return false}
     if(next[0].time-cursor>86400){
       const missing=[];

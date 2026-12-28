@@ -38,6 +38,7 @@
 <div class="trade"><h3>Dukascopy data</h3><p class="mut">Download historical candles into Kaizoku or import a Dukascopy CSV. You control the replay and trades.</p><div class="actions"><button id="opendownload" class="primary">Download Dukascopy history</button><button id="openimport">Import Dukascopy CSV</button></div></div>
 <div class="trade"><h3>Manual backtesting</h3><p class="mut">Use TradingView Bar Replay with your own indicators, then record your decisions here. No candle download is needed for the journal.</p><div class="actions"><a class="primary" href="https://www.tradingview.com/chart/?symbol=OANDA%3AXAUUSD" target="_blank" rel="noopener noreferrer">Open TradingView</a><button id="openmanualjournal">Record a trade</button></div></div>
 <div id="chartlegend" class="chart-legend" aria-label="Range line visibility"></div>
+<label>Replay data resolution<select id="dataframe"><option value="5" selected>M5 candles</option><option value="1">M1 candles</option></select></label>
 <div class="fields replay-fields"><label>Replay start (UTC)<input id="replaydate" type="datetime-local"></label>
 <label>Chart interval<select id="interval"><option value="1">M1</option><option value="5" selected>M5</option><option value="15">M15</option><option value="60">H1</option></select></label>
 <label>Playback speed<select id="speed"><option value="1000">1 step / second</option><option value="500">2 steps / second</option><option value="200">5 steps / second</option></select></label>
@@ -48,14 +49,16 @@
 </div><div id="goldchart"></div>
 <p class="chart-caption mut">Bid prices · Local RDR, ODR and Asia calculations</p>
 <details id="downloadpanel"><summary>Built-in replay · Historical data</summary>
+<label>Download resolution<select id="histframe"><option value="5" selected>M5</option><option value="1">M1</option></select></label>
 <div class="fields"><label>First day<input id="histfirst" type="date" value="2021-01-01"></label><label>Last day<input id="histlast" type="date"></label></div>
 <div class="actions"><button id="histstart" class="primary">Download history</button><button id="histstop">Stop download</button></div>
 <progress id="histprogress" value="0" max="1"></progress><p id="histstatus" class="mut"></p>
-<p class="mut">Optional for manual TradingView backtesting. Candles are saved in workspace storage. Start with a short weekday range. Provider limits may interrupt downloads.</p></details>
+<p class="mut">M5 is built from complete groups of five Dukascopy M1 bid candles. Provider limits may interrupt downloads. Start with a short weekday range.</p></details>
 <details id="importpanel"><summary>Import Dukascopy CSV</summary>
-<p class="mut">Export XAUUSD, 1 minute, Bid, UTC from Dukascopy. Importing adds missing candles and keeps existing candles unchanged.</p>
+<p class="mut">Export XAUUSD bid candles in UTC. M5 candles stay in a separate dataset and cannot reveal price movement within each five-minute bar. Existing candles are kept.</p>
 <p><a href="https://www.dukascopy.com/api/data/get/historical-data-export" target="_blank" rel="noopener noreferrer">Open Dukascopy Historical Data Export</a></p>
-<label><input id="csvbidconfirm" type="checkbox"> I confirm this file contains XAUUSD M1 bid candles in UTC.</label>
+<label>CSV resolution<select id="csvframe"><option value="5" selected>M5</option><option value="1">M1</option></select></label>
+<label><input id="csvbidconfirm" type="checkbox"> I confirm the file is XAUUSD bid candles in UTC at the selected resolution.</label>
 <label>CSV file<input id="candlecsv" type="file" accept=".csv,text/csv"></label>
 <button id="importcandles" class="primary">Import candles</button><p id="csvstatus" class="mut" role="status"></p></details>
 </article>

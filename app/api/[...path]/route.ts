@@ -37,17 +37,22 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{path:string[]}>})
     }
     if(route==='trades')return json((await query('SELECT id,data FROM trades')).map(r=>({...JSON.parse(r.data),id:r.id})));
     if(route==='history/bars'){
+      const frame=p.get('frame')||'1';if(!['1','5'].includes(frame))return json({error:'Invalid candle timeframe'},400);
+      const table=frame==='5'?'candles_m5':'candles';
       const limit=Math.max(1,Math.min(5000,Math.floor(Number(p.get('limit')||3000))||3000));
       const before=p.get('before'),after=p.get('after');
       if(before===null&&after===null)return json([]);
       const t=Number(before??after);if(!Number.isFinite(t))return json({error:'Invalid time'},400);
-      const rows=await query('SELECT time,o AS open,h AS high,l AS low,c AS close,v AS volume FROM candles WHERE time'+(before!==null?' <= $1 ORDER BY time DESC':' > $1 ORDER BY time ASC')+' LIMIT $2',[t,limit]);
+      const rows=await query('SELECT time,o AS open,h AS high,l AS low,c AS close,v AS volume FROM '+table+' WHERE time'+(before!==null?' <= $1 ORDER BY time DESC':' > $1 ORDER BY time ASC')+' LIMIT $2',[t,limit]);
       if(before!==null)rows.reverse();
       return json(rows.map(r=>({...r,time:Number(r.time)})));
     }
     if(route==='history/status'){
-      const [stats]=await query('SELECT COUNT(*) AS n,MIN(time) AS first,MAX(time) AS last FROM candles');
-      const days=await query('SELECT day,status FROM history_days WHERE status=$1 OR status=$2 OR status=$3 ORDER BY day',['ok','empty','error']);
+      const frame=p.get('frame')||'1';if(!['1','5'].includes(frame))return json({error:'Invalid candle timeframe'},400);
+      const table=frame==='5'?'candles_m5':'candles';
+      const [stats]=await query('SELECT COUNT(*) AS n,MIN(time) AS first,MAX(time) AS last FROM '+table);
+      const allDays=await query('SELECT day,status FROM history_days WHERE status=$1 OR status=$2 OR status=$3 ORDER BY day',['ok','empty','error']);
+      const days=allDays.filter(r=>String(r.day).startsWith('m5:')===(frame==='5'));
       const errors=days.filter(r=>r.status==='error');
       return json({running:false,done:0,total:0,message:'Database ready',bars:Number(stats.n),first:stats.first===null?null:Number(stats.first),
         last:stats.last===null?null:Number(stats.last),failed_days:errors.length,empty_days:days.filter(r=>r.status==='empty').length,error_dates:errors.slice(0,20).map(r=>r.day)});
@@ -86,19 +91,21 @@ export async function POST(req:NextRequest,ctx:{params:Promise<{path:string[]}>}
       if(!Array.isArray(data))throw Error('Expected a list');
       for(const row of data)await saveTrade(row);return json({count:data.length});
     }
-    if(route==='history/import-day')return json(await importDay(data.day));
+    if(route==='history/import-day')return json(await importDay(data.day,Number(data.frame||1)));
     if(route==='history/import-csv'){
+      const frame=String(data.frame||'1');if(!['1','5'].includes(frame))throw Error('Choose M1 or M5');
+      const table=frame==='5'?'candles_m5':'candles';
       if(!Array.isArray(data.bars)||!data.bars.length||data.bars.length>500)throw Error('Send 1 to 500 candles');
       const values:number[]=[];
       for(const b of data.bars){
         if(!b||![b.time,b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)||
-          !Number.isSafeInteger(b.time)||b.time%60!==0||b.time<631152000||b.time>=Math.floor(Date.now()/60000)*60||
+          !Number.isSafeInteger(b.time)||b.time%(Number(frame)*60)!==0||b.time<631152000||b.time+Number(frame)*60>Math.floor(Date.now()/60000)*60||
           b.low<=0||b.high<Math.max(b.open,b.close)||b.low>Math.min(b.open,b.close)||b.volume<0)
-          throw Error('Invalid M1 candle or timestamp');
+          throw Error('Invalid candle or timestamp for selected timeframe');
         values.push(b.time,b.open,b.high,b.low,b.close,b.volume);
       }
       const groups=data.bars.map((_:unknown,i:number)=>'('+Array.from({length:6},(_,j)=>'$'+(i*6+j+1)).join(',')+')');
-      const inserted=await query('INSERT INTO candles(time,o,h,l,c,v) VALUES '+groups.join(',')+' ON CONFLICT(time) DO NOTHING RETURNING time',values);
+      const inserted=await query('INSERT INTO '+table+'(time,o,h,l,c,v) VALUES '+groups.join(',')+' ON CONFLICT(time) DO NOTHING RETURNING time',values);
       return json({inserted:inserted.length,skipped:data.bars.length-inserted.length});
     }
     return json({error:'Not found'},404);

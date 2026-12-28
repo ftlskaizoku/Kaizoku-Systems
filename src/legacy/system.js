@@ -4,7 +4,7 @@ const systemMessage=t=>{$('systemstatus').textContent=t};
 async function systemSave(kind,id,data){return post('/api/system/save',{kind,id,data})}
 function snapshot(){
   return {cursor,position:position?{...position}:null,settings:{...rangeSettings},
-    drawings:drawings.map(x=>({...x})),interval:$('interval').value,spread:$('spread').value,
+    drawings:drawings.map(x=>({...x})),interval:$('interval').value,frame:activeDataFrame,spread:$('spread').value,
     coach:typeof getCoachSnapshot==='function'?getCoachSnapshot():null};
 }
 function queueSnapshot(){
@@ -41,13 +41,13 @@ async function restoreSnapshot(s){
   pause();restoring=true;
   try{
     if(position&&!confirm('Replace the current replay position with the saved session?'))return;
-    let data=[];
+    let data=[];const frame=Number(s.frame)===5?5:1;
     if(s.cursor!==null&&s.cursor!==undefined){
-      data=await get('/api/history/bars?before='+Number(s.cursor)+'&limit=5000');
+      data=await get('/api/history/bars?before='+Number(s.cursor)+'&limit=5000&frame='+frame);
       if(!data.length||data.at(-1).time!==Number(s.cursor))throw Error('Saved replay data is unavailable.');
     }
-    applySettings(s.settings);
-    if(['1','5','15','60'].includes(s.interval))$('interval').value=s.interval;
+    position=null;setDataFrame(frame);applySettings(s.settings);
+    if(['1','5','15','60'].includes(s.interval)&&!(frame===5&&s.interval==='1'))$('interval').value=s.interval;
     if(Number(s.spread)>=0)$('spread').value=s.spread;
     drawings=(s.drawings||[]).filter(d=>Number.isFinite(d.price)&&d.price>0);
     position=s.position||null;minuteBars=data;cursor=s.cursor??null;
@@ -77,7 +77,7 @@ async function reloadSystem(){
       const b=document.createElement('button');b.textContent=r.kind==='sessions'?'Restore session':'Apply layout';
       b.onclick=async()=>{try{
         if(r.kind==='layouts'){applySettings(r.data.settings);drawings=r.data.drawings||[];showDrawings();
-          if(['1','5','15','60'].includes(r.data.interval))$('interval').value=r.data.interval;
+          if(['1','5','15','60'].includes(r.data.interval)&&!(activeDataFrame===5&&r.data.interval==='1'))$('interval').value=r.data.interval;
           if(cursor!==null)draw(true);queueSnapshot();
         }else await restoreSnapshot(r.data);
         systemMessage('Applied '+title.textContent);
