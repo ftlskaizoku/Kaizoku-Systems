@@ -32,14 +32,6 @@ $('replaydate').value='2021-01-04T12:00';
 async function get(path){const r=await fetch(path);const v=await r.json();if(!r.ok)throw Error(v.error);return v}
 let downloadRunning=false,downloadStop=false;
 $('openmanualjournal').onclick=()=>document.querySelector('[data-tab="journal"]').click();
-function openDataPanel(id){
-  const panel=$(id);panel.open=true;
-  if(id==='downloadpanel')$('histframe').value=$('histsource').value==='free'?'5':String(activeDataFrame);
-  panel.scrollIntoView({behavior:'smooth',block:'center'});
-  panel.querySelector('summary').focus({preventScroll:true});
-}
-$('opendownload').onclick=()=>openDataPanel('downloadpanel');
-$('openimport').onclick=()=>openDataPanel('importpanel');
 let awsReady=false;
 function showSourceConsent(){
   const source=$('histsource').value,paid=source==='s3',free=source==='free';$('s3consentrow').hidden=!paid;
@@ -85,6 +77,11 @@ async function historyStatus(){
   try{
     const s=await get('/api/history/status?frame='+dataFrame());
     const range=s.bars?' · '+s.bars.toLocaleString()+' candles · '+utcInput(s.first*1000).slice(0,10)+' to '+utcInput(s.last*1000).slice(0,10)+' UTC':' · no cached bars';
+    const coverage=$('replaycoverage'),date=$('replaydate'),start=s.bars?utcInput(s.first*1000):'',end=s.bars?utcInput(s.last*1000):'';
+    if(s.bars){date.min=start;date.max=end;if(!date.value||date.value<start||date.value>end)date.value=start;
+      coverage.textContent=`Saved ${dataFrame()===5?'M5':'M1'} data: ${start.replace('T',' ')} to ${end.replace('T',' ')} UTC · ${s.bars.toLocaleString()} candles.`;
+    }else{date.removeAttribute('min');date.removeAttribute('max');coverage.textContent=`No ${dataFrame()===5?'M5':'M1'} candles are saved yet. Go to Workspace storage to download or import data.`}
+    $('loadreplay').disabled=!s.bars;
     if(!downloadRunning){
       $('histprogress').max=1;$('histprogress').value=s.bars?1:0;
       $('histstatus').textContent='Database ready'+range+' · '+s.failed_days+' failed days';
@@ -123,6 +120,7 @@ $('histstart').onclick=async()=>{
   }finally{
     downloadRunning=false;$('histstart').disabled=false;$('histstop').disabled=true;$('histframe').disabled=false;$('histsource').disabled=false;$('s3consent').disabled=false;$('s3consent').checked=false;
     $('histstatus').textContent=(downloadStop?'Stopped':consecutive?'Download stopped. '+lastError:'Download finished')+(source==='free'?resultNote:' · '+failures+' failed days');
+    await historyStatus();
   }
 };
 $('histstop').onclick=()=>{downloadStop=true;$('histstatus').textContent='Stopping after the current day.'};
@@ -287,9 +285,9 @@ $('loadreplay').onclick=async()=>{
   try{
     const target=Date.parse($('replaydate').value+'Z')/1000;
     if(!Number.isFinite(target))throw Error('Choose a UTC start time.');
-    const data=await get('/api/history/bars?before='+(target-activeDataFrame*60)+'&limit=5000&frame='+activeDataFrame);
-    if(!data.length||target-data.at(-1).time>7*86400)throw Error('No cached bars near this date. Download the range first.');
-    minuteBars=data;cursor=data.at(-1).time;draw(true);$('downloadpanel').open=false;
+    const data=await get('/api/history/bars?before='+target+'&limit=5000&frame='+activeDataFrame);
+    if(!data.length||target-data.at(-1).time>7*86400)throw Error('No cached candles near this date. Choose a date inside saved data, or fill the data gap in Workspace storage.');
+    minuteBars=data;cursor=data.at(-1).time;draw(true);
   }catch(e){$('replaystatus').textContent=e.message}
 };
 function spread(){const n=Number($('spread').value);return Number.isFinite(n)&&n>=0?n:0}
