@@ -60,6 +60,12 @@ Postgres stores candles, download status, journal entries and screenshots, strat
 
 Historical downloads run one day at a time while the browser remains open. Provider availability and terms apply. Cached days are skipped. The app does not execute Pine locally. Edit `src/legacy/custom-indicators.js` for local JavaScript indicators. Indicator scripts and strategy logic are served only after sign-in.
 
+### Free closed-year XAUUSD M5 downloads
+
+Choose **EV Trading Labs · free Dukascopy-derived M5** in the download panel. The provider lists closed-year M5 files without registration at [its data catalogue](https://evtradelabs.com/data). The app downloads the public yearly gzip files, selects bid OHLCV candles within the requested UTC dates, and saves missing bars in batches. No AWS account or card is required for this source. The current year and M1 require a provider account and are not supported by this integration.
+
+The provider describes the data as aggregated from Dukascopy ticks. It is a third-party dataset and may differ from Dukascopy's own candles. The provider describes it as educational data and gives no accuracy guarantee. Review its terms before redistribution. Existing M5 candles are preserved, so importing into a mixed dataset can combine sources. Vercel and Neon usage limits still apply.
+
 ### Optional Dukascopy S3 downloads
 
 Dukascopy documents a [Requester Pays S3 archive](https://wiki.dukascopy.com/en/development/data-export/). Access requires an AWS account and can incur AWS request and data-transfer charges. This option is disabled until credentials are configured and requires explicit charge consent for each download. It has not been verified against a live AWS account.

@@ -26,7 +26,7 @@ $('dataframe').onchange=()=>setDataFrame(dataFrame());
 let rangeSettings={rdrstart:'09:30',rdrend:'10:30',odrstart:'03:00',odrend:'04:00',asiastart:'19:00',asiaend:'03:00'};
 const utcInput=d=>new Date(d).toISOString().slice(0,16);
 const yesterday=new Date(Date.now()-86400000);
-$('histlast').value=yesterday.toISOString().slice(0,10);
+$('histlast').value=String(new Date().getUTCFullYear()-1)+'-12-31';
 $('histlast').max=$('histlast').value;
 $('replaydate').value='2021-01-04T12:00';
 async function get(path){const r=await fetch(path);const v=await r.json();if(!r.ok)throw Error(v.error);return v}
@@ -34,21 +34,53 @@ let downloadRunning=false,downloadStop=false;
 $('openmanualjournal').onclick=()=>document.querySelector('[data-tab="journal"]').click();
 function openDataPanel(id){
   const panel=$(id);panel.open=true;
-  if(id==='downloadpanel')$('histframe').value=String(activeDataFrame);
+  if(id==='downloadpanel')$('histframe').value=$('histsource').value==='free'?'5':String(activeDataFrame);
   panel.scrollIntoView({behavior:'smooth',block:'center'});
   panel.querySelector('summary').focus({preventScroll:true});
 }
 $('opendownload').onclick=()=>openDataPanel('downloadpanel');
 $('openimport').onclick=()=>openDataPanel('importpanel');
+let awsReady=false;
 function showSourceConsent(){
-  const paid=$('histsource').value==='s3';$('s3consentrow').hidden=!paid;
+  const source=$('histsource').value,paid=source==='s3',free=source==='free';$('s3consentrow').hidden=!paid;
   if(!paid)$('s3consent').checked=false;
+  $('histframe').querySelector('[value="1"]').disabled=free;
+  if(free)$('histframe').value='5';
+  const last=free?String(new Date().getUTCFullYear()-1)+'-12-31':yesterday.toISOString().slice(0,10);
+  $('histlast').max=last;if($('histlast').value>last)$('histlast').value=last;
+  $('s3status').textContent=free?'Free closed-year M5 bid candles from EV Trading Labs, aggregated from Dukascopy ticks.':
+    paid?'AWS Requester Pays may incur charges.':awsReady?'S3 is configured. AWS charges may apply.':'Public Dukascopy feed may rate-limit downloads.';
 }
 $('histsource').onchange=showSourceConsent;
 get('/api/history/source-status').then(s=>{
+  awsReady=s.s3Configured;
   $('histsource').querySelector('[value="s3"]').disabled=!s.s3Configured;
-  $('s3status').textContent=s.s3Configured?'S3 is configured. AWS charges may apply.':'S3 requires AWS credentials in Vercel. See the README for setup.';
-}).catch(()=>{$('s3status').textContent='Could not check S3 configuration.'});
+  showSourceConsent();
+}).catch(()=>{showSourceConsent()});
+showSourceConsent();
+async function downloadFreeYears(first,last){
+  let added=0,skipped=0;
+  const firstYear=new Date(first).getUTCFullYear(),lastYear=new Date(last).getUTCFullYear();
+  for(let year=firstYear;year<=lastYear&&!downloadStop;year++){
+    $('histstatus').textContent='Downloading free XAUUSD M5 data for '+year+'…';
+    const response=await fetch('/api/history/free-year?year='+year);
+    if(!response.ok){const err=await response.json();throw Error(err.error||'Free download failed')}
+    if(!response.body||typeof DecompressionStream==='undefined')throw Error('This browser cannot decompress the data file. Use a recent Edge or Chrome.');
+    const rows=await new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
+    if(!Array.isArray(rows))throw Error('Unexpected free data format.');
+    const bars=rows.filter(r=>r.ts>=first/1000&&r.ts<(last+86400000)/1000).map(r=>({
+      time:r.ts,open:r.o,high:r.h,low:r.l,close:r.c,volume:r.v??0
+    }));
+    if(!bars.length)throw Error('No candles in the requested dates for '+year+'.');
+    $('histprogress').max=bars.length;$('histprogress').value=0;
+    for(let i=0;i<bars.length&&!downloadStop;i+=2000){
+      const result=await post('/api/history/import-csv',{frame:5,bars:bars.slice(i,i+2000)});
+      added+=result.inserted;skipped+=result.skipped;$('histprogress').value=Math.min(i+2000,bars.length);
+      $('histstatus').textContent='Saving '+year+' · '+Math.min(i+2000,bars.length).toLocaleString()+' / '+bars.length.toLocaleString()+' candles';
+    }
+  }
+  return ' · '+added.toLocaleString()+' added, '+skipped.toLocaleString()+' already stored';
+}
 async function historyStatus(){
   try{
     const s=await get('/api/history/status?frame='+dataFrame());
@@ -66,16 +98,21 @@ $('histstart').onclick=async()=>{
   const source=$('histsource').value,confirmRequesterPays=$('s3consent').checked;
   if(source==='s3'&&!confirmRequesterPays){$('histstatus').textContent='Confirm AWS charges before downloading.';return}
   const first=Date.parse($('histfirst').value+'T00:00:00Z'),last=Date.parse($('histlast').value+'T00:00:00Z');
-  if(!Number.isFinite(first)||!Number.isFinite(last)||first>last||last>=Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00Z')||last-first>11000*86400000){
-    $('histstatus').textContent='Choose a valid past range of up to 30 years.';return;
+  if(!Number.isFinite(first)||!Number.isFinite(last)||first>last||last>=Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00Z')||last-first>11000*86400000||
+    (source==='free'&&(frame!==5||first<Date.UTC(2003,0,1)||last>=Date.UTC(new Date().getUTCFullYear(),0,1)))){
+    $('histstatus').textContent=source==='free'?'Choose M5 and closed years from 2003 onward.':'Choose a valid past range of up to 30 years.';return;
   }
   if(frame!==activeDataFrame&&!setDataFrame(frame))return;
   const days=[];
   for(let t=first;t<=last;t+=86400000)if(new Date(t).getUTCDay()!==6)days.push(new Date(t).toISOString().slice(0,10));
   downloadRunning=true;downloadStop=false;$('histstart').disabled=true;$('histstop').disabled=false;$('histframe').disabled=true;$('histsource').disabled=true;$('s3consent').disabled=true;
   $('histprogress').max=days.length||1;$('histprogress').value=0;
-  let failures=0,consecutive=0,lastError='';
+  let failures=0,consecutive=0,lastError='',resultNote='';
   try{
+    if(source==='free'){
+      try{resultNote=await downloadFreeYears(first,last)}catch(e){failures++;consecutive++;lastError=e.message}
+      return;
+    }
     for(let i=0;i<days.length&&!downloadStop;i++){
       $('histstatus').textContent='Downloading '+days[i]+' · '+i+'/'+days.length+' days';
       try{await post('/api/history/import-day',{day:days[i],frame,source,confirmRequesterPays});consecutive=0}
@@ -85,7 +122,7 @@ $('histstart').onclick=async()=>{
     }
   }finally{
     downloadRunning=false;$('histstart').disabled=false;$('histstop').disabled=true;$('histframe').disabled=false;$('histsource').disabled=false;$('s3consent').disabled=false;$('s3consent').checked=false;
-    $('histstatus').textContent=(downloadStop?'Stopped':consecutive?'Download stopped. '+lastError+' Retry later.':'Download finished')+' · '+failures+' failed days';
+    $('histstatus').textContent=(downloadStop?'Stopped':consecutive?'Download stopped. '+lastError:'Download finished')+(source==='free'?resultNote:' · '+failures+' failed days');
   }
 };
 $('histstop').onclick=()=>{downloadStop=true;$('histstatus').textContent='Stopping after the current day.'};

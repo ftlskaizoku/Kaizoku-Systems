@@ -6,6 +6,7 @@ import { isAuthenticated, sameOrigin } from '@/lib/auth';
 import { query } from '@/lib/db.mjs';
 import { importDay } from '@/lib/history';
 import { s3Configured } from '@/lib/dukascopy-s3';
+import { freeGoldYear } from '@/lib/free-history';
 import { exportWorkspace } from '@/lib/backup';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -38,6 +39,12 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{path:string[]}>})
     }
     if(route==='trades')return json((await query('SELECT id,data FROM trades')).map(r=>({...JSON.parse(r.data),id:r.id})));
     if(route==='history/source-status')return json({s3Configured:s3Configured()});
+    if(route==='history/free-year'){
+      try{
+        const bytes=await freeGoldYear(Number(p.get('year')));
+        return new Response(new Uint8Array(bytes),{headers:{'Content-Type':'application/gzip','Cache-Control':'no-store'}});
+      }catch(e){return json({error:e instanceof Error?e.message:'Free data download failed'},502)}
+    }
     if(route==='history/bars'){
       const frame=p.get('frame')||'1';if(!['1','5'].includes(frame))return json({error:'Invalid candle timeframe'},400);
       const table=frame==='5'?'candles_m5':'candles';
@@ -101,7 +108,7 @@ export async function POST(req:NextRequest,ctx:{params:Promise<{path:string[]}>}
     if(route==='history/import-csv'){
       const frame=String(data.frame||'1');if(!['1','5'].includes(frame))throw Error('Choose M1 or M5');
       const table=frame==='5'?'candles_m5':'candles';
-      if(!Array.isArray(data.bars)||!data.bars.length||data.bars.length>500)throw Error('Send 1 to 500 candles');
+      if(!Array.isArray(data.bars)||!data.bars.length||data.bars.length>2000)throw Error('Send 1 to 2000 candles');
       const values:number[]=[];
       for(const b of data.bars){
         if(!b||![b.time,b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)||
