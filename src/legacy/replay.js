@@ -55,6 +55,61 @@ $('histstart').onclick=async()=>{
 $('histstop').onclick=()=>{downloadStop=true;$('histstatus').textContent='Stopping after the current day.'};
 historyStatus();
 
+function csvCells(line){
+  const cells=[];let value='',quoted=false;
+  for(let i=0;i<line.length;i++){
+    const c=line[i];
+    if(c==='"'){if(quoted&&line[i+1]==='"'){value+='"';i++}else quoted=!quoted}
+    else if(c===','&&!quoted){cells.push(value.trim());value=''}else value+=c;
+  }
+  if(quoted)throw Error('Unclosed CSV quote.');
+  cells.push(value.trim());return cells;
+}
+function csvMinuteTime(text){
+  let s=text.trim(),ms;
+  if(/^\d{13}$/.test(s))ms=Number(s);
+  else if(/^\d{10}$/.test(s))ms=Number(s)*1000;
+  else{
+    let m=s.match(/^(\d{4})(\d{2})(\d{2})[ T](\d{2})(\d{2})(\d{2})(\d{3})?$/);
+    if(m)s=`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}.${m[7]||'000'}Z`;
+    else if((m=s.match(/^(\d{2})\.(\d{2})\.(\d{4}) (\d{2}:\d{2}:\d{2})(\.\d{3})? GMT([+-]\d{2})(\d{2})$/)))
+      s=`${m[3]}-${m[2]}-${m[1]}T${m[4]}${m[5]||''}${m[6]}:${m[7]}`;
+    else if(/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?$/.test(s))s=s.replace(' ','T')+'Z';
+    ms=Date.parse(s);
+  }
+  if(!Number.isFinite(ms)||ms%60000!==0)throw Error('Invalid minute timestamp: '+text.slice(0,40));
+  return ms/1000;
+}
+$('importcandles').onclick=async()=>{
+  const file=$('candlecsv').files[0],status=$('csvstatus');
+  if(!file||!$('csvbidconfirm').checked){status.textContent='Choose a file and confirm XAUUSD M1 bid UTC first.';return}
+  if(file.size>50_000_000){status.textContent='Use CSV files under 50 MB, such as monthly exports.';return}
+  $('importcandles').disabled=true;let added=0,skipped=0;
+  try{
+    const rows=(await file.text()).replace(/^\uFEFF/,'').split(/\r?\n/).filter(s=>s.trim());
+    if(rows.length<2)throw Error('CSV contains no candles.');
+    const header=csvCells(rows.shift()).map(s=>s.toLowerCase());
+    const ti=header.findIndex(s=>['etc/utc','utc','timestamp','time','local time'].includes(s));
+    const indices=['open','high','low','close'].map(s=>header.indexOf(s)),vi=header.indexOf('volume');
+    if(ti<0||indices.some(i=>i<0))throw Error('Expected UTC timestamp, Open, High, Low, Close columns.');
+    const bars=rows.map((line,i)=>{
+      try{
+        const cells=csvCells(line),[open,high,low,close]=indices.map(j=>Number(cells[j]||NaN));
+        const volume=vi<0?0:Number(cells[vi]);
+        if(![open,high,low,close,volume].every(Number.isFinite)||low<=0||high<Math.max(open,close)||low>Math.min(open,close)||volume<0)throw Error('Invalid prices or volume');
+        return {time:csvMinuteTime(cells[ti]||''),open,high,low,close,volume};
+      }catch(e){throw Error('Row '+(i+2)+': '+e.message)}
+    });
+    for(let i=0;i<bars.length;i+=500){
+      const result=await post('/api/history/import-csv',{bars:bars.slice(i,i+500)});
+      added+=result.inserted;skipped+=result.skipped;
+      status.textContent='Processed '+Math.min(i+500,bars.length)+' / '+bars.length+' candles';
+    }
+    status.textContent='Imported '+added+' candles; kept '+skipped+' existing candles.';await historyStatus();
+  }catch(e){status.textContent=e.message+' · '+added+' candles imported before stopping.'}
+  finally{$('importcandles').disabled=false}
+};
+
 function aggregate(){
   const span=Number($('interval').value)*60,out=[];
   for(const b of minuteBars){

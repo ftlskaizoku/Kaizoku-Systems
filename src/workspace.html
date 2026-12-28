@@ -51,6 +51,12 @@
 <div class="actions"><button id="histstart" class="primary">Download history</button><button id="histstop">Stop download</button></div>
 <progress id="histprogress" value="0" max="1"></progress><p id="histstatus" class="mut"></p>
 <p class="mut">Optional for manual TradingView backtesting. Candles are saved in workspace storage. Start with a short weekday range. Provider limits may interrupt downloads.</p></details>
+<details><summary>Import Dukascopy CSV</summary>
+<p class="mut">Export XAUUSD, 1 minute, Bid, UTC from Dukascopy. Importing adds missing candles and keeps existing candles unchanged.</p>
+<p><a href="https://www.dukascopy.com/api/data/get/historical-data-export" target="_blank" rel="noopener noreferrer">Open Dukascopy Historical Data Export</a></p>
+<label><input id="csvbidconfirm" type="checkbox"> I confirm this file contains XAUUSD M1 bid candles in UTC.</label>
+<label>CSV file<input id="candlecsv" type="file" accept=".csv,text/csv"></label>
+<button id="importcandles" class="primary">Import candles</button><p id="csvstatus" class="mut" role="status"></p></details>
 </article>
 <article class="execution-card">
 <h2>Position controls</h2><p class="mut">Simulate an entry using your planned stop and target.</p>

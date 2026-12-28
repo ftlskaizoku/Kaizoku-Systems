@@ -87,6 +87,20 @@ export async function POST(req:NextRequest,ctx:{params:Promise<{path:string[]}>}
       for(const row of data)await saveTrade(row);return json({count:data.length});
     }
     if(route==='history/import-day')return json(await importDay(data.day));
+    if(route==='history/import-csv'){
+      if(!Array.isArray(data.bars)||!data.bars.length||data.bars.length>500)throw Error('Send 1 to 500 candles');
+      const values:number[]=[];
+      for(const b of data.bars){
+        if(!b||![b.time,b.open,b.high,b.low,b.close,b.volume].every(Number.isFinite)||
+          !Number.isSafeInteger(b.time)||b.time%60!==0||b.time<631152000||b.time>=Math.floor(Date.now()/60000)*60||
+          b.low<=0||b.high<Math.max(b.open,b.close)||b.low>Math.min(b.open,b.close)||b.volume<0)
+          throw Error('Invalid M1 candle or timestamp');
+        values.push(b.time,b.open,b.high,b.low,b.close,b.volume);
+      }
+      const groups=data.bars.map((_:unknown,i:number)=>'('+Array.from({length:6},(_,j)=>'$'+(i*6+j+1)).join(',')+')');
+      const inserted=await query('INSERT INTO candles(time,o,h,l,c,v) VALUES '+groups.join(',')+' ON CONFLICT(time) DO NOTHING RETURNING time',values);
+      return json({inserted:inserted.length,skipped:data.bars.length-inserted.length});
+    }
     return json({error:'Not found'},404);
   }catch(e){console.error('Workspace POST failed',e);return json({error:e instanceof Error?e.message:'Request failed'},400)}
 }
