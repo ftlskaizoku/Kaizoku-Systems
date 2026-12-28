@@ -6,7 +6,7 @@ const chart=LightweightCharts.createChart($('goldchart'),{
 const candles=chart.addSeries(LightweightCharts.CandlestickSeries,{
   upColor:'#58d4b8',downColor:'#ef8495',borderVisible:false,wickUpColor:'#58d4b8',wickDownColor:'#ef8495'
 });
-let minuteBars=[],cursor=null,playing=false,busy=false,timer=null,position=null,lines=[];
+let minuteBars=[],cursor=null,playing=false,busy=false,timer=null,position=null,lines=[],positionLines=[];
 let drawings=[],drawingLines=[];
 const dataFrame=()=>Number($('dataframe').value)===5?5:1;
 function setDataFrame(frame){
@@ -291,14 +291,14 @@ function simMessage(s){$('simstatus').textContent=s}
 async function finish(exit,time,reason){
   const p=position;if(!p)return;
   const r=(exit-p.entry)*(p.side==='Long'?1:-1)/p.risk;
-  const row={id:p.id,date:utcInput(time*1000),symbol:'XAUUSD',session:p.session,side:p.side,setup:'Unclear',
+  const row={id:p.id,date:utcInput(p.time*1000),symbol:'XAUUSD',session:p.session,side:p.side,setup:'Unclear',entryPrice:p.entry,stopPrice:p.stop,targetPrice:p.target,exitPrice:exit,
     asia:'Unknown',dr:'Unknown',retest:'Unknown',zmb:'Unknown',result:String(r),
     notes:`Dukascopy replay · ${reason} · entry ${p.entry.toFixed(3)} · exit ${exit.toFixed(3)} · stop ${p.stop} · target ${p.target} · assumed spread ${p.spread}`,image:''};
   if(p.coach&&typeof coachJournalFields==='function'){
     const fields=coachJournalFields(p.coach,p.side);row.asia=fields.asia;row.dr=fields.dr;
     row.retest=fields.retest;row.zmb=fields.zmb;row.notes+='\n'+fields.notes;
   }
-  try{await post('/api/save',row);position=null;queueSnapshot();await refresh();simMessage(`Closed: ${r.toFixed(2)} R · ${reason}. Saved to journal.`)}
+  try{await post('/api/save',row);position=null;positionLines.forEach(x=>candles.removePriceLine(x));positionLines=[];queueSnapshot();await refresh();simMessage(`Closed: ${r.toFixed(2)} R · ${reason}. Entry, stop, target and exit saved to journal.`)}
   catch(e){pause();simMessage('Could not save position: '+e.message)}
 }
 async function checkBar(b){
@@ -352,6 +352,12 @@ function enter(side){
   if(!s||!t||risk<=0||(t-entry)*dir<=0){simMessage('Enter a valid stop and target for this direction.');return}
   const m=nyParts(cursor).minute,session=m>=570&&m<960?'New York':m>=180&&m<570?'London':'Asia';
   position={id:crypto.randomUUID(),side,entry,stop:s,target:t,risk,spread:sp,session};
+  position.time=cursor;
+  positionLines=[
+    candles.createPriceLine({price:entry,color:'#e8b96b',lineWidth:2,lineStyle:0,axisLabelVisible:true,title:'ENTRY'}),
+    candles.createPriceLine({price:s,color:'#ef8495',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'STOP'}),
+    candles.createPriceLine({price:t,color:'#58d4b8',lineWidth:2,lineStyle:2,axisLabelVisible:true,title:'TARGET'})
+  ];
   if(typeof captureCoach==='function'){
     position.coach=captureCoach();
     if(position.coach&&typeof saveTradeCoach==='function')saveTradeCoach(position).catch(e=>simMessage('Review save failed: '+e.message));
@@ -361,4 +367,21 @@ function enter(side){
 }
 $('simlong').onclick=()=>enter('Long');$('simshort').onclick=()=>enter('Short');
 $('simclose').onclick=()=>{pause();if(position){const bid=minuteBars.at(-1).close;finish(bid+(position.side==='Short'?position.spread:0),cursor,'Manual close')}};
+let activeTool='select',pendingDrawing=null;
+document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{
+  const mode=b.dataset.tool;document.querySelectorAll('[data-tool]').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));
+  if(mode==='erase'){window.kaizokuDrawings=[];localStorage.removeItem('kaizoku-chart-drawings');pendingDrawing=null;activeTool='select';$('toolstatus').textContent='Drawings cleared on this browser.';window.renderChartBoxes?.();document.querySelector('[data-tool="select"]').setAttribute('aria-pressed','true');return}
+  activeTool=mode;pendingDrawing=null;$('toolstatus').textContent=mode==='select'?'Chart pointer active.':mode==='hline'?'Click a candle price to add a horizontal level.':'Click two points to finish the '+(mode==='zone'?'zone':'trend line')+'.';
+});
+chart.subscribeClick(param=>{
+  if(activeTool==='select'||!param.time||!param.point)return;
+  const price=candles.coordinateToPrice(param.point.y);if(!Number.isFinite(price))return;
+  if(activeTool==='hline'){
+    $('drawprice').value=price.toFixed(3);$('drawname').value='Chart level';$('addlevel').click();$('toolstatus').textContent='Horizontal level added. Click again to add another.';return;
+  }
+  const point={time:Number(param.time),price};
+  if(!pendingDrawing){pendingDrawing=point;$('toolstatus').textContent='First point set. Click the second point.';return}
+  window.kaizokuDrawings.push({kind:activeTool==='zone'?'zone':'trend',from:pendingDrawing.time,to:point.time,p1:pendingDrawing.price,p2:point.price,color:activeTool==='zone'?'#e8b96b':'#d6a5ef'});
+  localStorage.setItem('kaizoku-chart-drawings',JSON.stringify(window.kaizokuDrawings));pendingDrawing=null;$('toolstatus').textContent='Drawing saved in this browser. Select Pointer or draw another.';window.renderChartBoxes?.();
+});
 new ResizeObserver(()=>chart.applyOptions({width:$('goldchart').clientWidth})).observe($('goldchart'));

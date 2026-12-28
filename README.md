@@ -5,9 +5,11 @@ Kaizoku Systems is a private workspace for manually backtesting XAUUSD (gold), r
 ## What you can do
 
 - Download or import XAUUSD candles, choose a replay start, and step through price action at your own pace.
-- Review Asia, DR and IDR ranges, mark levels, and record your own structure, zone, rejection and ZMB observations.
-- Plan stops and targets, simulate positions during replay, and record trades and screenshots in the journal.
-- Explore win rate, net R, expectancy, drawdown and results by session or strategy review.
+- Review Asia, DR and IDR ranges, mark levels, and record your own structure, zone, rejection and ZMB observations. The chart starts with fewer range lines; additional lines remain available in Chart indicators.
+- Draw horizontal levels, trend lines and zones on the local replay chart. These drawings are saved in that browser.
+- Plan stops and targets, simulate positions during replay, and record entry, stop, target and exit with the trade.
+- Explore win rate, net R, expectancy, drawdown, weekday, month, UTC entry-time, confluence and 10:00 New York open results.
+- Read local rule-based pattern summaries from your journal. They use saved records in the browser and do not require a paid AI API key.
 - Save replay sessions, chart settings, strategy versions and workspace backups.
 - Sign in with Google or an optional password to access the private workspace.
 

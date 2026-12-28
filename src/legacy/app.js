@@ -49,7 +49,8 @@ function render(){
   $('history').innerHTML=rows.length?rows.map(t=>`<div class="trade"><b>${esc(t.symbol)} · ${esc(t.side)}</b>
     <div class="mut">${esc(t.date.replace('T',' '))} · ${esc(t.session)} · ${esc(t.setup)}</div>
     <div class="${Number(t.result)>=0?'positive':'negative'}">${t.result===''?'Open / unrecorded':esc(t.result)+' R'}</div>
-    <details><summary>Review details</summary><p>Asia ${esc(t.asia)} · DR ${esc(t.dr)} · Retest ${esc(t.retest)} · ZMB ${esc(t.zmb)}</p>
+    <details><summary>Review details</summary><p>Asia ${esc(t.asia)} · DR ${esc(t.dr)} · Retest ${esc(t.retest)} · ZMB ${esc(t.zmb)} · Confluence ${esc(t.confluence||'Unknown')} · 10:00 open ${esc(t.open10||'Unknown')}</p>
+    <p>Entry ${esc(t.entryPrice||'—')} · Stop ${esc(t.stopPrice||'—')} · Target ${esc(t.targetPrice||'—')} · Exit ${esc(t.exitPrice||'—')}</p>
     <p>${esc(t.notes)}</p>${/^data:image\/(png|jpeg|webp);base64,/.test(t.image)?`<img src="${esc(t.image)}" alt="Trade screenshot">`:''}</details>
     <div class="actions"><button data-edit="${esc(t.id)}">Edit</button><button data-delete="${esc(t.id)}">Delete</button></div></div>`).join(''):'<p class="mut">No trades recorded yet.</p>';
   analytics();
@@ -93,7 +94,7 @@ $('restore').onchange=async()=>{
   }catch(e){status(e.message)}finally{$('restore').value=''}
 };
 $('csv').onclick=()=>{
-  const keys=['date','symbol','session','side','setup','asia','dr','retest','zmb','result','notes'];
+  const keys=['date','symbol','session','side','setup','asia','dr','retest','zmb','structure','zone','confluence','open10','entryPrice','stopPrice','targetPrice','exitPrice','result','notes'];
   const quote=v=>{let s=String(v??'');if(/^[=+@\t\r]/.test(s)||/^-(?!\d)/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
   download('replay-journal.csv',[keys.join(','),...trades.map(t=>keys.map(k=>quote(t[k])).join(','))].join('\r\n'),'text/csv');
 };

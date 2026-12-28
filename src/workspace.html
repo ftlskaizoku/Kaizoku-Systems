@@ -19,7 +19,7 @@
 <button data-tab="appearance" aria-label="Chart indicators" title="Chart indicators"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>Chart indicators</span></button>
 <div class="nav-label">Research</div>
 <button data-tab="journal" aria-label="Trade journal" title="Trade journal"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>Trade journal</span></button>
-<button data-tab="analytics" aria-label="Analytics" title="Analytics"><svg class="icon" aria-hidden="true"><use href="#i-bars"/></svg><span>Analytics</span></button>
+<button data-tab="analytics" aria-label="Performance dashboard" title="Performance dashboard"><svg class="icon" aria-hidden="true"><use href="#i-bars"/></svg><span>Dashboard</span></button>
 <div class="nav-label">Workspace tools</div>
 <button data-tab="system" aria-label="Workspace storage" title="Workspace storage"><svg class="icon" aria-hidden="true"><use href="#i-db"/></svg><span>Workspace storage</span></button>
 <button data-tab="setup" aria-label="TradingView setup" title="TradingView setup"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span>TradingView setup</span></button>
@@ -38,6 +38,7 @@
 <div class="trade"><h3>Dukascopy data</h3><p class="mut">Download historical candles into Kaizoku or import a Dukascopy CSV. You control the replay and trades.</p><div class="actions"><button id="opendownload" class="primary">Download Dukascopy history</button><button id="openimport">Import Dukascopy CSV</button></div></div>
 <div class="trade"><h3>Manual backtesting</h3><p class="mut">Use TradingView Bar Replay with your own indicators, then record your decisions here. No candle download is needed for the journal.</p><div class="actions"><a class="primary" href="https://www.tradingview.com/chart/?symbol=OANDA%3AXAUUSD" target="_blank" rel="noopener noreferrer">Open TradingView</a><button id="openmanualjournal">Record a trade</button></div></div>
 <div id="chartlegend" class="chart-legend" aria-label="Range line visibility"></div>
+<div class="chart-tools" role="toolbar" aria-label="Chart drawing tools"><span>Draw</span><button type="button" data-tool="select" aria-pressed="true">Pointer</button><button type="button" data-tool="hline" aria-pressed="false">Level</button><button type="button" data-tool="trend" aria-pressed="false">Trend line</button><button type="button" data-tool="zone" aria-pressed="false">Zone</button><button type="button" data-tool="erase" aria-pressed="false">Clear drawings</button><small id="toolstatus">Choose a tool, then click the chart.</small></div>
 <label>Replay data resolution<select id="dataframe"><option value="5" selected>M5 candles</option><option value="1">M1 candles</option></select></label>
 <div class="fields replay-fields"><label>Replay start (UTC)<input id="replaydate" type="datetime-local"></label>
 <label>Chart interval<select id="interval"><option value="1">M1</option><option value="5" selected>M5</option><option value="15">M15</option><option value="60">H1</option></select></label>
@@ -158,6 +159,9 @@
 <label>DR/IDR break<select name="dr"><option>Unknown</option><option>Above DR</option><option>Below DR</option><option>Above IDR</option><option>Below IDR</option><option>None</option></select></label>
 <label>Retest and rejection<select name="retest"><option>Unknown</option><option>Confirmed</option><option>Touch only</option><option>Failed</option></select></label>
 <label>ZMB alignment<select name="zmb"><option>Unknown</option><option>Aligned</option><option>Not aligned</option><option>Not used</option></select></label>
+<label>Confluence<select name="confluence"><option>Unknown</option><option>ZMA</option><option>ZMB</option><option>ZMT</option><option>ZMA + ZMB</option><option>ZMB + ZMT</option><option>Multiple</option><option>None</option></select></label>
+<label>10:00 NY candle open relation<select name="open10"><option>Unknown</option><option>Support</option><option>Resistance</option><option>Crossed / no hold</option><option>Not relevant</option></select></label>
+<label>Entry price<input name="entryPrice" type="number" step="any"></label><label>Stop price<input name="stopPrice" type="number" step="any"></label><label>Target price<input name="targetPrice" type="number" step="any"></label>
 <label>Net result in R<input name="result" type="number" step="any" placeholder="Blank if open"></label>
 <label>Direction and structure agree<select name="structure"><option>Unknown</option><option>Yes</option><option>No</option><option>Unclear</option></select></label>
 <label>Pullback to relevant zone<select name="zone"><option>Unknown</option><option>Yes</option><option>No</option><option>Unclear</option></select></label>
@@ -171,7 +175,7 @@
 <label>Filter direction<select id="filter"><option>All</option><option>Long</option><option>Short</option></select></label>
 <div id="history"></div><div class="actions"><button id="backup">Export backup</button><label class="filebutton">Import backup<input id="restore" type="file" accept=".json"></label><button id="csv">Export CSV</button></div>
 </article></div></section>
-<section id="analytics" class="tab" hidden><article><h2>Trade analytics</h2><p class="mut">Review your recorded outcomes by trade, session and strategy checkpoints.</p><div id="metrics" class="metrics"></div><h3>Cumulative net R</h3><div id="equity"></div><h3>Results by session</h3><div id="sessions"></div><h3>Results by strategy review</h3><div id="reviewanalytics"></div><p class="mut">Only trades with a recorded net R are included in performance metrics.</p></article></section>
+<section id="analytics" class="tab" hidden><article><h2>Trading performance dashboard</h2><p class="mut">Stats update from saved journal outcomes. Group comparisons and local pattern notes need enough recorded examples to be meaningful.</p><div id="metrics" class="metrics"></div><h3>Cumulative net R</h3><div id="equity"></div><h3>Results by session</h3><div id="sessions"></div><h3>Results by strategy review</h3><div id="reviewanalytics"></div><p class="mut">Only trades with a recorded net R are included in performance metrics.</p></article></section>
 <section id="setup" class="tab" hidden><article><h2>TradingView setup</h2>
 <h3>Finding older gold history</h3>
 <p>The 5,000 bar message can appear when scrolling the ordinary chart. Open Bar Replay, choose Select date, then Select the first available day to see the earliest replay bar for your account and symbol.</p>

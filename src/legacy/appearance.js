@@ -1,7 +1,7 @@
-const appearanceDefaults=()=>({
+const appearanceDefaults=()=>({version:2,
   candles:{up:'#58d4b8',down:'#ef8495',background:'#0b141d',grid:'#1b2d3a'},
   ranges:Object.fromEntries(['RDR','ODR','Asia','IDR'].map(name=>[name,{
-    enabled:true,labels:false,box:false,opacity:15,color:name==='IDR'?'#ef8495':name==='Asia'?'#e8b96b':'#7daaf0',
+    enabled:name==='RDR'||name==='Asia',labels:false,box:false,opacity:15,color:name==='IDR'?'#ef8495':name==='Asia'?'#e8b96b':'#7daaf0',
     width:1,style:2
   }])),plugins:{}
 });
@@ -12,6 +12,7 @@ function scheduleBoxes(){
   if(boxFrame)return;
   boxFrame=requestAnimationFrame(()=>{boxFrame=0;renderChartBoxes()});
 }
+window.renderChartBoxes=scheduleBoxes;
 function setRangeBoxes(boxes){rangeBoxes=boxes;scheduleBoxes()}
 function renderChartBoxes(){
   boxLayer.replaceChildren();
@@ -40,7 +41,19 @@ function renderChartBoxes(){
     if(b.title){const title=document.createElement('span');title.textContent=b.title;title.style.color=color;el.append(title)}
     boxLayer.append(el);
   }
+  for(const d of window.kaizokuDrawings||[]){
+    const x1=scale.timeToCoordinate(d.from),x2=scale.timeToCoordinate(d.to),y1=candles.priceToCoordinate(d.p1),y2=candles.priceToCoordinate(d.p2);
+    if([x1,x2,y1,y2].some(v=>v===null||!Number.isFinite(v)))continue;
+    const el=document.createElement('div');el.className='manual-chart-drawing';el.style.borderColor=d.color||'#e8b96b';
+    if(d.kind==='zone'){
+      Object.assign(el.style,{left:Math.min(x1,x2)+'px',top:Math.min(y1,y2)+'px',width:Math.max(3,Math.abs(x2-x1))+'px',height:Math.max(3,Math.abs(y2-y1))+'px',background:(d.color||'#e8b96b')+'20'});
+    }else{
+      const dx=x2-x1,dy=y2-y1;Object.assign(el.style,{left:x1+'px',top:y1+'px',width:Math.hypot(dx,dy)+'px',transform:`rotate(${Math.atan2(dy,dx)}rad)`});
+    }
+    boxLayer.append(el);
+  }
 }
+window.kaizokuDrawings=JSON.parse(localStorage.getItem('kaizoku-chart-drawings')||'[]');
 chart.timeScale().subscribeVisibleLogicalRangeChange(scheduleBoxes);
 $('goldchart').addEventListener('wheel',scheduleBoxes,{passive:true});
 $('goldchart').addEventListener('pointermove',e=>{if(e.buttons)scheduleBoxes()});
@@ -157,9 +170,9 @@ function renderCustomIndicators(){
 }
 function mergeAppearance(saved){
   const defaults=appearanceDefaults();if(!saved||typeof saved!=='object')return defaults;
-  return {candles:{...defaults.candles,...saved.candles},
-    ranges:Object.fromEntries(Object.keys(defaults.ranges).map(k=>[k,{...defaults.ranges[k],...saved.ranges?.[k]}])),
-    plugins:saved.plugins||{}};
+  const ranges=Object.fromEntries(Object.keys(defaults.ranges).map(k=>[k,{...defaults.ranges[k],...saved.ranges?.[k]}]));
+  if(saved.version!==2){ranges.ODR.enabled=false;ranges.IDR.enabled=false}
+  return {version:2,candles:{...defaults.candles,...saved.candles},ranges,plugins:saved.plugins||{}};
 }
 $('saveappearance').onclick=async()=>{
   try{await systemSave('settings','chartAppearance',appearance);$('appearancestatus').textContent='Appearance saved.'}
