@@ -1,19 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { COOKIE, cookieOptions, equal, makeSession, openOAuth } from '@/lib/auth';
-import { bindOwner, FLOW_COOKIE, FLOW_PATH, googleConfig, verifyGoogleToken } from '@/lib/google';
+import { bindOwner, FLOW_COOKIE, FLOW_PATH, flowCookieName, googleConfig, verifyGoogleToken } from '@/lib/google';
 export const dynamic='force-dynamic';
 export async function GET(req:NextRequest){
   const config=googleConfig();
+  const params=req.nextUrl.searchParams,state=params.get('state')||'';
+  const currentCookie=flowCookieName(state);
+  const cookieName=currentCookie&&req.cookies.has(currentCookie)?currentCookie:FLOW_COOKIE;
   const finish=(error?:string,session?:string)=>{
     const target=new URL(error?'/login?error='+error:'/',config?.redirectUri||req.url);
     const res=NextResponse.redirect(target,303);
-    res.cookies.set(FLOW_COOKIE,'',{...cookieOptions(),path:FLOW_PATH,maxAge:0});
+    res.cookies.set(cookieName,'',{...cookieOptions(),path:FLOW_PATH,maxAge:0});
     if(session)res.cookies.set(COOKIE,session,cookieOptions());
     res.headers.set('Cache-Control','no-store');res.headers.set('Referrer-Policy','no-referrer');
     return res;
   };
   if(!config)return finish('google_unavailable');
-  const flow=openOAuth(req.cookies.get(FLOW_COOKIE)?.value),params=req.nextUrl.searchParams;
+  if(!currentCookie)return finish('google_state');
+  const cookie=req.cookies.get(cookieName)?.value;
+  if(!cookie){
+    console.warn('Google OAuth: flow cookie missing');
+    return finish('google_cookie');
+  }
+  const flow=openOAuth(cookie);
   if(!flow||typeof flow.state!=='string'||typeof flow.nonce!=='string'||typeof flow.verifier!=='string'||
     !params.get('state')||!equal(flow.state,params.get('state')!)){
     console.warn('Google OAuth: state or flow cookie rejected');

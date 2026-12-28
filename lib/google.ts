@@ -3,6 +3,9 @@ import { equal, googleAllowedEmail, googleConfigured } from './auth';
 import { query } from './db.mjs';
 export const FLOW_COOKIE='kaizoku_google_flow';
 export const FLOW_PATH='/api/auth/google';
+export function flowCookieName(state:string){
+  return /^[A-Za-z0-9_-]{43}$/.test(state)?FLOW_COOKIE+'_'+state:null;
+}
 export function googleConfig(){
   if(!googleConfigured())return null;
   try{
@@ -14,7 +17,7 @@ export function googleConfig(){
 }
 export function newFlow(){
   const random=()=>randomBytes(32).toString('base64url');
-  return {state:random(),nonce:random(),verifier:random(),exp:Math.floor(Date.now()/1000)+600};
+  return {state:random(),nonce:random(),verifier:random(),exp:Math.floor(Date.now()/1000)+900};
 }
 export function challenge(verifier:string){return createHash('sha256').update(verifier).digest('base64url')}
 type GoogleKey=JsonWebKey & {kid?:string,alg?:string,use?:string};

@@ -8,6 +8,7 @@ const errors:Record<string,string>={
   google_denied:'Google sign-in was cancelled.',
   google_not_allowed:'This Google account is not authorized for the private workspace.',
   google_state:'The sign-in request expired or its cookie was rejected. Start again from this site.',
+  google_cookie:'The browser did not return the sign-in cookie. Start again from this site and allow its cookies.',
   google_exchange:'Google could not complete the code exchange. Check the OAuth client ID, secret and redirect URI in Vercel.',
   google_identity:'The Google identity token could not be verified. Try again and check the Vercel function logs if it persists.',
   google_storage:'The workspace database could not be reached. Check DATABASE_URL and the Neon connection in Vercel.',
