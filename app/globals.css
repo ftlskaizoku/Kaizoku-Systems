@@ -203,6 +203,11 @@ code { color: var(--accent) }
 .manual-fib { height:0;border:0;border-top:1px dashed;font-size:10px;line-height:1;white-space:nowrap;color:#e6d4a6 }
 .manual-position { border-width:1px }
 .manual-position-label { position:absolute;z-index:4;white-space:nowrap;font-size:10px;color:#e8eef6;background:#101923d9;padding:2px 5px;border-radius:4px }
+.chart-card:fullscreen { box-sizing:border-box;width:100vw;height:100vh;max-width:none;margin:0;padding:14px 20px;border:0;border-radius:0;overflow:auto;background:#0b111a }
+.chart-card:fullscreen #goldchart { height:calc(100vh - 310px);min-height:350px;max-height:none }
+.chart-card:fullscreen .chart-tools { gap:8px }
+.chart-card:fullscreen .chart-tools small { flex:1 1 100% }
+#followreplay[aria-pressed="true"] { color:#58d4b8;border-color:#286957 }
 @media (min-width: 1250px) {
   .coachpanel { position: sticky; top: 78px; max-height: calc(100vh - 94px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent }
 }

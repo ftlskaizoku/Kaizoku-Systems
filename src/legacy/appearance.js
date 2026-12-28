@@ -28,7 +28,8 @@ function renderChartBoxes(){
   boxes.push(...customZones);
   for(const b of boxes){
     const from=Math.floor(b.from/span)*span,to=Math.floor(b.to/span)*span;
-    const x1=scale.timeToCoordinate(from),x2=scale.timeToCoordinate(to);
+    const x1=scale.timeToCoordinate(from);let x2=scale.timeToCoordinate(to);
+    if((x2===null||!Number.isFinite(x2))&&to>=minuteBars.at(-1).time)x2=paneWidth;
     const y1=candles.priceToCoordinate(b.high),y2=candles.priceToCoordinate(b.low);
     if([x1,x2,y1,y2].some(v=>v===null||!Number.isFinite(v)))continue;
     const color=/^#[0-9a-f]{6}$/i.test(b.color)?b.color:'#a6bac7';

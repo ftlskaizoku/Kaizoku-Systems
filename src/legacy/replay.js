@@ -1,12 +1,14 @@
 const chart=LightweightCharts.createChart($('goldchart'),{
   autoSize:true,height:520,layout:{background:{type:'solid',color:'#0b141d'},textColor:'#a6bac7',attributionLogo:true},
   grid:{vertLines:{color:'#1b2d3a'},horzLines:{color:'#1b2d3a'}},
-  timeScale:{timeVisible:true,secondsVisible:false}
+  timeScale:{timeVisible:true,secondsVisible:false},
+  handleScroll:{mouseWheel:true,pressedMouseMove:true,horzTouchDrag:true,vertTouchDrag:true},
+  handleScale:{mouseWheel:true,pinch:true,axisPressedMouseMove:true,axisDoubleClickReset:true}
 });
 const candles=chart.addSeries(LightweightCharts.CandlestickSeries,{
   upColor:'#58d4b8',downColor:'#ef8495',borderVisible:false,wickUpColor:'#58d4b8',wickDownColor:'#ef8495'
 });
-let minuteBars=[],futureBars=[],prefetchPromise=null,prefetchGeneration=0,cursor=null,playing=false,busy=false,timer=null,position=null,lines=[],positionLines=[],lastOverlayBucket=null;
+let minuteBars=[],futureBars=[],prefetchPromise=null,prefetchGeneration=0,cursor=null,playing=false,busy=false,timer=null,position=null,lines=[],positionLines=[],lastOverlayBucket=null,followReplay=true;
 let drawings=[],drawingLines=[];
 const dataFrame=()=>Number($('dataframe').value)===5?5:1;
 function setDataFrame(frame){
@@ -282,6 +284,7 @@ function draw(fit=false){
   const chartBars=aggregate().slice(-1500);
   if(fit||!chartBars.length)candles.setData(chartBars);
   else candles.update(chartBars.at(-1));
+  if(fit){followReplay=true;$('followreplay').setAttribute('aria-pressed','true');$('followreplay').textContent='Following latest'}
   const overlayBucket=cursor===null?null:Math.floor(cursor/300);
   if(fit||overlayBucket!==lastOverlayBucket){levelLines();lastOverlayBucket=overlayBucket;
     if(typeof renderCustomIndicators==='function')renderCustomIndicators();}
@@ -289,11 +292,21 @@ function draw(fit=false){
   if(fit&&chartBars.length)chart.timeScale().setVisibleLogicalRange({
     from:Math.max(0,chartBars.length-120),to:chartBars.length+6
   });
-  else chart.timeScale().scrollToRealTime();
+  else if(followReplay)chart.timeScale().scrollToRealTime();
   if(cursor!==null)$('replaystatus').textContent='Bar closed '+utcInput((cursor+activeDataFrame*60)*1000).replace('T',' ')+' UTC · '+minuteBars.at(-1).close.toFixed(3);
   if(typeof renderCoach==='function')renderCoach();
   if(typeof queueSnapshot==='function')queueSnapshot();
 }
+function setFollowReplay(value){followReplay=value;$('followreplay').setAttribute('aria-pressed',String(value));$('followreplay').textContent=value?'Following latest':'Resume follow'}
+document.getElementById('followreplay').onclick=()=>setFollowReplay(!followReplay);
+const chartPanel=document.querySelector('.chart-card');
+document.getElementById('fullscreenchart').onclick=async()=>{
+  try{if(document.fullscreenElement===chartPanel)await document.exitFullscreen();else await chartPanel.requestFullscreen()}
+  catch(e){$('replaystatus').textContent='Fullscreen is unavailable in this browser.'}
+};
+document.addEventListener('fullscreenchange',()=>{document.getElementById('fullscreenchart').textContent=document.fullscreenElement===chartPanel?'Exit fullscreen':'Fullscreen chart';chart.applyOptions({width:$('goldchart').clientWidth,height:$('goldchart').clientHeight});window.renderChartBoxes?.()});
+$('goldchart').addEventListener('wheel',()=>setFollowReplay(false),{passive:true});
+$('goldchart').addEventListener('pointerdown',e=>{if(e.button===0&&activeTool==='select')setFollowReplay(false)});
 function pause(){playing=false;clearTimeout(timer);$('playreplay').textContent='Play'}
 function replenishBars(){
   if(cursor===null||futureBars.length>=240||prefetchPromise)return prefetchPromise||Promise.resolve();
