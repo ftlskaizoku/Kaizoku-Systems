@@ -17,6 +17,13 @@ $('replaydate').value='2021-01-04T12:00';
 async function get(path){const r=await fetch(path);const v=await r.json();if(!r.ok)throw Error(v.error);return v}
 let downloadRunning=false,downloadStop=false;
 $('openmanualjournal').onclick=()=>document.querySelector('[data-tab="journal"]').click();
+function openDataPanel(id){
+  const panel=$(id);panel.open=true;
+  panel.scrollIntoView({behavior:'smooth',block:'center'});
+  panel.querySelector('summary').focus({preventScroll:true});
+}
+$('opendownload').onclick=()=>openDataPanel('downloadpanel');
+$('openimport').onclick=()=>openDataPanel('importpanel');
 async function historyStatus(){
   try{
     const s=await get('/api/history/status');

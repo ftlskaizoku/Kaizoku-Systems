@@ -35,6 +35,7 @@
 <div class="page-heading"><div><div class="eyebrow">Market replay</div><h1>Gold replay</h1><p class="mut">Review price action and record your strategy decisions.</p></div><span class="market-badge"><span></span> XAUUSD</span></div>
 <div class="terminal-grid"><div class="chart-column"><article class="chart-card">
 <div class="chart-heading"><div class="instrument"><div class="instrument-icon">Au</div><div><h2>XAUUSD</h2><p class="mut">Gold / US Dollar · Dukascopy</p></div></div><div class="quote-block"><span>Last close</span><strong id="chartquote">—</strong></div></div>
+<div class="trade"><h3>Dukascopy data</h3><p class="mut">Download historical candles into Kaizoku or import a Dukascopy CSV. You control the replay and trades.</p><div class="actions"><button id="opendownload" class="primary">Download Dukascopy history</button><button id="openimport">Import Dukascopy CSV</button></div></div>
 <div class="trade"><h3>Manual backtesting</h3><p class="mut">Use TradingView Bar Replay with your own indicators, then record your decisions here. No candle download is needed for the journal.</p><div class="actions"><a class="primary" href="https://www.tradingview.com/chart/?symbol=OANDA%3AXAUUSD" target="_blank" rel="noopener noreferrer">Open TradingView</a><button id="openmanualjournal">Record a trade</button></div></div>
 <div id="chartlegend" class="chart-legend" aria-label="Range line visibility"></div>
 <div class="fields replay-fields"><label>Replay start (UTC)<input id="replaydate" type="datetime-local"></label>
@@ -51,7 +52,7 @@
 <div class="actions"><button id="histstart" class="primary">Download history</button><button id="histstop">Stop download</button></div>
 <progress id="histprogress" value="0" max="1"></progress><p id="histstatus" class="mut"></p>
 <p class="mut">Optional for manual TradingView backtesting. Candles are saved in workspace storage. Start with a short weekday range. Provider limits may interrupt downloads.</p></details>
-<details><summary>Import Dukascopy CSV</summary>
+<details id="importpanel"><summary>Import Dukascopy CSV</summary>
 <p class="mut">Export XAUUSD, 1 minute, Bid, UTC from Dukascopy. Importing adds missing candles and keeps existing candles unchanged.</p>
 <p><a href="https://www.dukascopy.com/api/data/get/historical-data-export" target="_blank" rel="noopener noreferrer">Open Dukascopy Historical Data Export</a></p>
 <label><input id="csvbidconfirm" type="checkbox"> I confirm this file contains XAUUSD M1 bid candles in UTC.</label>
