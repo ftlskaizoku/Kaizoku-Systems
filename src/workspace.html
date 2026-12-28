@@ -49,11 +49,14 @@
 </div><div id="goldchart"></div>
 <p class="chart-caption mut">Bid prices · Local RDR, ODR and Asia calculations</p>
 <details id="downloadpanel"><summary>Built-in replay · Historical data</summary>
+<label>Download source<select id="histsource"><option value="public">Dukascopy public feed</option><option value="s3" disabled>Dukascopy S3 · AWS Requester Pays</option></select></label>
+<p id="s3status" class="mut">Checking S3 configuration.</p>
+<label id="s3consentrow" hidden><input type="checkbox" id="s3consent"> I accept AWS request and data transfer charges for this download.</label>
 <label>Download resolution<select id="histframe"><option value="5" selected>M5</option><option value="1">M1</option></select></label>
 <div class="fields"><label>First day<input id="histfirst" type="date" value="2021-01-01"></label><label>Last day<input id="histlast" type="date"></label></div>
 <div class="actions"><button id="histstart" class="primary">Download history</button><button id="histstop">Stop download</button></div>
 <progress id="histprogress" value="0" max="1"></progress><p id="histstatus" class="mut"></p>
-<p class="mut">M5 is built from complete groups of five Dukascopy M1 bid candles. Provider limits may interrupt downloads. Start with a short weekday range.</p></details>
+<p class="mut">M5 is built from Dukascopy bid data. The public feed uses M1 candles and S3 uses ticks. Start with a short weekday range.</p></details>
 <details id="importpanel"><summary>Import Dukascopy CSV</summary>
 <p class="mut">Export XAUUSD bid candles in UTC. M5 candles stay in a separate dataset and cannot reveal price movement within each five-minute bar. Existing candles are kept.</p>
 <p><a href="https://www.dukascopy.com/api/data/get/historical-data-export" target="_blank" rel="noopener noreferrer">Open Dukascopy Historical Data Export</a></p>

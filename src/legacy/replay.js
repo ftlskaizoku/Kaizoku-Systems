@@ -40,6 +40,15 @@ function openDataPanel(id){
 }
 $('opendownload').onclick=()=>openDataPanel('downloadpanel');
 $('openimport').onclick=()=>openDataPanel('importpanel');
+function showSourceConsent(){
+  const paid=$('histsource').value==='s3';$('s3consentrow').hidden=!paid;
+  if(!paid)$('s3consent').checked=false;
+}
+$('histsource').onchange=showSourceConsent;
+get('/api/history/source-status').then(s=>{
+  $('histsource').querySelector('[value="s3"]').disabled=!s.s3Configured;
+  $('s3status').textContent=s.s3Configured?'S3 is configured. AWS charges may apply.':'S3 requires AWS credentials in Vercel. See the README for setup.';
+}).catch(()=>{$('s3status').textContent='Could not check S3 configuration.'});
 async function historyStatus(){
   try{
     const s=await get('/api/history/status?frame='+dataFrame());
@@ -54,6 +63,8 @@ async function historyStatus(){
 $('histstart').onclick=async()=>{
   if(downloadRunning)return;
   const frame=Number($('histframe').value);
+  const source=$('histsource').value,confirmRequesterPays=$('s3consent').checked;
+  if(source==='s3'&&!confirmRequesterPays){$('histstatus').textContent='Confirm AWS charges before downloading.';return}
   const first=Date.parse($('histfirst').value+'T00:00:00Z'),last=Date.parse($('histlast').value+'T00:00:00Z');
   if(!Number.isFinite(first)||!Number.isFinite(last)||first>last||last>=Date.parse(new Date().toISOString().slice(0,10)+'T00:00:00Z')||last-first>11000*86400000){
     $('histstatus').textContent='Choose a valid past range of up to 30 years.';return;
@@ -61,19 +72,19 @@ $('histstart').onclick=async()=>{
   if(frame!==activeDataFrame&&!setDataFrame(frame))return;
   const days=[];
   for(let t=first;t<=last;t+=86400000)if(new Date(t).getUTCDay()!==6)days.push(new Date(t).toISOString().slice(0,10));
-  downloadRunning=true;downloadStop=false;$('histstart').disabled=true;$('histstop').disabled=false;$('histframe').disabled=true;
+  downloadRunning=true;downloadStop=false;$('histstart').disabled=true;$('histstop').disabled=false;$('histframe').disabled=true;$('histsource').disabled=true;$('s3consent').disabled=true;
   $('histprogress').max=days.length||1;$('histprogress').value=0;
   let failures=0,consecutive=0,lastError='';
   try{
     for(let i=0;i<days.length&&!downloadStop;i++){
       $('histstatus').textContent='Downloading '+days[i]+' · '+i+'/'+days.length+' days';
-      try{await post('/api/history/import-day',{day:days[i],frame});consecutive=0}
+      try{await post('/api/history/import-day',{day:days[i],frame,source,confirmRequesterPays});consecutive=0}
       catch(e){failures++;consecutive++;lastError=e.message;$('histstatus').textContent=days[i]+' · '+e.message;if(/429|rate.limit/i.test(e.message)||consecutive>=3)break}
       $('histprogress').value=i+1;
       await new Promise(r=>setTimeout(r,1500));
     }
   }finally{
-    downloadRunning=false;$('histstart').disabled=false;$('histstop').disabled=true;$('histframe').disabled=false;
+    downloadRunning=false;$('histstart').disabled=false;$('histstop').disabled=true;$('histframe').disabled=false;$('histsource').disabled=false;$('s3consent').disabled=false;$('s3consent').checked=false;
     $('histstatus').textContent=(downloadStop?'Stopped':consecutive?'Download stopped. '+lastError+' Retry later.':'Download finished')+' · '+failures+' failed days';
   }
 };

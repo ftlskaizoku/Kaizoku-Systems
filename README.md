@@ -60,6 +60,22 @@ Postgres stores candles, download status, journal entries and screenshots, strat
 
 Historical downloads run one day at a time while the browser remains open. Provider availability and terms apply. Cached days are skipped. The app does not execute Pine locally. Edit `src/legacy/custom-indicators.js` for local JavaScript indicators. Indicator scripts and strategy logic are served only after sign-in.
 
+### Optional Dukascopy S3 downloads
+
+Dukascopy documents a [Requester Pays S3 archive](https://wiki.dukascopy.com/en/development/data-export/). Access requires an AWS account and can incur AWS request and data-transfer charges. This option is disabled until credentials are configured and requires explicit charge consent for each download. It has not been verified against a live AWS account.
+
+Create a dedicated AWS IAM user or role with read-only access to `arn:aws:s3:::cfg-public-proper-wallaby/XAUUSD/*` (`s3:GetObject`). `s3:ListBucket` on the bucket may also be needed to distinguish missing dates from access denial. Review AWS billing and set a budget alert before downloading years of data. Use the least-privileged credentials available.
+
+Set these **server-side** Vercel Production environment variables and redeploy. Never commit or share their values.
+
+```text
+DUKASCOPY_AWS_ACCESS_KEY_ID
+DUKASCOPY_AWS_SECRET_ACCESS_KEY
+DUKASCOPY_AWS_SESSION_TOKEN   (only for temporary credentials)
+```
+
+In Gold replay, open **Download Dukascopy history**, choose **Dukascopy S3 · AWS Requester Pays**, acknowledge the charges, and start with one weekday. S3 daily ticks are aggregated into bid OHLC candles. Volume is the sum of the recorded bid volumes and is not exchange-traded gold volume. Check sample prices and dates before using a large range. Temporary credentials expire and must be refreshed. Actual availability depends on AWS permissions and the archive contents.
+
 ## Project structure
 
 - `app/` — Next.js pages and authenticated route handlers

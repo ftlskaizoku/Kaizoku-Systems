@@ -5,6 +5,7 @@ import path from 'node:path';
 import { isAuthenticated, sameOrigin } from '@/lib/auth';
 import { query } from '@/lib/db.mjs';
 import { importDay } from '@/lib/history';
+import { s3Configured } from '@/lib/dukascopy-s3';
 import { exportWorkspace } from '@/lib/backup';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -36,6 +37,7 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{path:string[]}>})
       return json(rows.map(r=>({...r,data:JSON.parse(r.data)})));
     }
     if(route==='trades')return json((await query('SELECT id,data FROM trades')).map(r=>({...JSON.parse(r.data),id:r.id})));
+    if(route==='history/source-status')return json({s3Configured:s3Configured()});
     if(route==='history/bars'){
       const frame=p.get('frame')||'1';if(!['1','5'].includes(frame))return json({error:'Invalid candle timeframe'},400);
       const table=frame==='5'?'candles_m5':'candles';
@@ -91,7 +93,11 @@ export async function POST(req:NextRequest,ctx:{params:Promise<{path:string[]}>}
       if(!Array.isArray(data))throw Error('Expected a list');
       for(const row of data)await saveTrade(row);return json({count:data.length});
     }
-    if(route==='history/import-day')return json(await importDay(data.day,Number(data.frame||1)));
+    if(route==='history/import-day'){
+      const source=String(data.source||'public');
+      if(source==='s3'&&data.confirmRequesterPays!==true)throw Error('Confirm AWS Requester Pays charges first');
+      return json(await importDay(data.day,Number(data.frame||1),source));
+    }
     if(route==='history/import-csv'){
       const frame=String(data.frame||'1');if(!['1','5'].includes(frame))throw Error('Choose M1 or M5');
       const table=frame==='5'?'candles_m5':'candles';
