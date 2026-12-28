@@ -14,7 +14,7 @@ function queueSnapshot(){
     const data=snapshot();
     saveChain=saveChain.catch(()=>{}).then(()=>systemSave('sessions','active',data))
       .catch(e=>systemMessage('Autosave failed: '+e.message));
-  },350);
+  },1200);
 }
 function applySettings(settings){
   if(!settings)return;

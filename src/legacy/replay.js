@@ -6,7 +6,7 @@ const chart=LightweightCharts.createChart($('goldchart'),{
 const candles=chart.addSeries(LightweightCharts.CandlestickSeries,{
   upColor:'#58d4b8',downColor:'#ef8495',borderVisible:false,wickUpColor:'#58d4b8',wickDownColor:'#ef8495'
 });
-let minuteBars=[],cursor=null,playing=false,busy=false,timer=null,position=null,lines=[],positionLines=[];
+let minuteBars=[],futureBars=[],prefetchPromise=null,prefetchGeneration=0,cursor=null,playing=false,busy=false,timer=null,position=null,lines=[],positionLines=[],lastOverlayBucket=null;
 let drawings=[],drawingLines=[];
 const dataFrame=()=>Number($('dataframe').value)===5?5:1;
 function setDataFrame(frame){
@@ -15,7 +15,7 @@ function setDataFrame(frame){
   pause();activeDataFrame=Number(frame)===5?5:1;$('dataframe').value=String(activeDataFrame);
   const one=$('interval').querySelector('[value="1"]');one.disabled=activeDataFrame===5;
   if(activeDataFrame===5&&$('interval').value==='1')$('interval').value='5';
-  minuteBars=[];cursor=null;candles.setData([]);levelLines();
+  minuteBars=[];futureBars=[];prefetchGeneration++;prefetchPromise=null;cursor=null;lastOverlayBucket=null;candles.setData([]);levelLines();
   if(typeof restoreCoach==='function')restoreCoach(null);
   $('replaystatus').textContent='Select a UTC start and click Load start.';
   historyStatus();return true;
@@ -267,7 +267,11 @@ function levelLines(){
 }
 function draw(fit=false){
   const chartBars=aggregate().slice(-1500);
-  candles.setData(chartBars);levelLines();
+  if(fit||!chartBars.length)candles.setData(chartBars);
+  else candles.update(chartBars.at(-1));
+  const overlayBucket=cursor===null?null:Math.floor(cursor/300);
+  if(fit||overlayBucket!==lastOverlayBucket){levelLines();lastOverlayBucket=overlayBucket;
+    if(typeof renderCustomIndicators==='function')renderCustomIndicators();}
   if($('chartquote'))$('chartquote').textContent=minuteBars.length?minuteBars.at(-1).close.toFixed(3):'—';
   if(fit&&chartBars.length)chart.timeScale().setVisibleLogicalRange({
     from:Math.max(0,chartBars.length-120),to:chartBars.length+6
@@ -275,10 +279,17 @@ function draw(fit=false){
   else chart.timeScale().scrollToRealTime();
   if(cursor!==null)$('replaystatus').textContent='Bar closed '+utcInput((cursor+activeDataFrame*60)*1000).replace('T',' ')+' UTC · '+minuteBars.at(-1).close.toFixed(3);
   if(typeof renderCoach==='function')renderCoach();
-  if(typeof renderCustomIndicators==='function')renderCustomIndicators();
   if(typeof queueSnapshot==='function')queueSnapshot();
 }
 function pause(){playing=false;clearTimeout(timer);$('playreplay').textContent='Play'}
+function replenishBars(){
+  if(cursor===null||futureBars.length>=240||prefetchPromise)return prefetchPromise||Promise.resolve();
+  const generation=prefetchGeneration,after=futureBars.at(-1)?.time??cursor;
+  prefetchPromise=get('/api/history/bars?after='+after+'&limit=1000&frame='+activeDataFrame).then(rows=>{
+    if(generation===prefetchGeneration)futureBars.push(...rows);
+  }).finally(()=>{if(generation===prefetchGeneration)prefetchPromise=null});
+  return prefetchPromise;
+}
 $('loadreplay').onclick=async()=>{
   if(position){$('replaystatus').textContent='Close the open position before changing the replay start.';return}
   pause();
@@ -287,7 +298,7 @@ $('loadreplay').onclick=async()=>{
     if(!Number.isFinite(target))throw Error('Choose a UTC start time.');
     const data=await get('/api/history/bars?before='+target+'&limit=5000&frame='+activeDataFrame);
     if(!data.length||target-data.at(-1).time>7*86400)throw Error('No cached candles near this date. Choose a date inside saved data, or fill the data gap in Workspace storage.');
-    minuteBars=data;cursor=data.at(-1).time;draw(true);
+    minuteBars=data;cursor=data.at(-1).time;futureBars=[];prefetchGeneration++;prefetchPromise=null;lastOverlayBucket=null;draw(true);replenishBars();
   }catch(e){$('replaystatus').textContent=e.message}
 };
 function spread(){const n=Number($('spread').value);return Number.isFinite(n)&&n>=0?n:0}
@@ -322,21 +333,20 @@ async function step(){
   busy=true;
   try{
     const span=Number($('interval').value)*60;
-    const next=await get('/api/history/bars?after='+cursor+'&limit='+Math.max(60,span)+'&frame='+activeDataFrame);
-    if(!next.length){pause();$('replaystatus').textContent='End of cached history.';return false}
-    if(next[0].time-cursor>86400){
+    if(!futureBars.length)await replenishBars();
+    else if(futureBars.length<240)replenishBars().catch(()=>{});
+    if(!futureBars.length){pause();$('replaystatus').textContent='End of cached history.';return false}
+    const first=futureBars[0];
+    if(first.time-cursor>86400){
       const missing=[];
-      for(let t=(Math.floor(cursor/86400)+1)*86400;t<Math.floor(next[0].time/86400)*86400;t+=86400){
+      for(let t=(Math.floor(cursor/86400)+1)*86400;t<Math.floor(first.time/86400)*86400;t+=86400){
         const d=new Date(t*1000),day=d.getUTCDay();
         if(day>=1&&day<=5)missing.push(d.toISOString().slice(0,10));
       }
       if(missing.length){pause();$('replaystatus').textContent='Replay paused at a possible data gap: '+missing.join(', ')+'. Retry the download or load a start after the gap.';return false}
     }
-    const bucket=Math.floor(next[0].time/span);
-    for(const b of next){
-      if(Math.floor(b.time/span)!==bucket)break;
-      minuteBars.push(b);cursor=b.time;await checkBar(b);
-    }
+    const bucket=Math.floor(first.time/span);
+    while(futureBars.length&&Math.floor(futureBars[0].time/span)===bucket){const b=futureBars.shift();minuteBars.push(b);cursor=b.time;await checkBar(b)}
     if(minuteBars.length>15000)minuteBars=minuteBars.slice(-10000);
     draw();return true;
   }catch(e){pause();$('replaystatus').textContent=e.message;return false}
@@ -384,8 +394,18 @@ chart.subscribeClick(param=>{
     $('drawprice').value=price.toFixed(3);$('drawname').value='Chart level';$('addlevel').click();$('toolstatus').textContent='Horizontal level added. Click again to add another.';return;
   }
   const point={time:Number(param.time),price};
+  if(activeTool==='vline'){
+    window.kaizokuDrawings.push({kind:'vertical',from:point.time,to:point.time,p1:point.price,p2:point.price,color:'#d6a5ef'});
+    localStorage.setItem('kaizoku-chart-drawings',JSON.stringify(window.kaizokuDrawings));$('toolstatus').textContent='Vertical line saved in this browser.';window.renderChartBoxes?.();return;
+  }
   if(!pendingDrawing){pendingDrawing=point;$('toolstatus').textContent='First point set. Click the second point.';return}
-  window.kaizokuDrawings.push({kind:activeTool==='zone'?'zone':'trend',from:pendingDrawing.time,to:point.time,p1:pendingDrawing.price,p2:point.price,color:activeTool==='zone'?'#e8b96b':'#d6a5ef'});
+  let drawing;
+  if(activeTool==='long'||activeTool==='short'){
+    const side=activeTool==='long'?'Long':'Short',risk=Math.abs(pendingDrawing.price-point.price);
+    if(!risk){pendingDrawing=null;$('toolstatus').textContent='Choose distinct entry and stop prices.';return}
+    drawing={kind:'position',side,entry:pendingDrawing.price,stop:point.price,target:pendingDrawing.price+(side==='Long'?1:-1)*2*risk,from:pendingDrawing.time,to:point.time,color:side==='Long'?'#58d4b8':'#ef8495'};
+  }else drawing={kind:activeTool==='zone'?'zone':activeTool==='fib'?'fib':'trend',from:pendingDrawing.time,to:point.time,p1:pendingDrawing.price,p2:point.price,color:activeTool==='zone'?'#e8b96b':activeTool==='fib'?'#e8b96b':'#d6a5ef'};
+  window.kaizokuDrawings.push(drawing);
   localStorage.setItem('kaizoku-chart-drawings',JSON.stringify(window.kaizokuDrawings));pendingDrawing=null;$('toolstatus').textContent='Drawing saved in this browser. Select Pointer or draw another.';window.renderChartBoxes?.();
 });
 new ResizeObserver(()=>chart.applyOptions({width:$('goldchart').clientWidth})).observe($('goldchart'));

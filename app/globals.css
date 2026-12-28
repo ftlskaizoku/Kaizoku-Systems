@@ -198,6 +198,11 @@ code { color: var(--accent) }
 .chart-tools button[aria-pressed="true"] { color:#f1c76f;border-color:#a57c34;background:#312819 }
 .chart-tools small { flex-basis:100%;color:var(--muted) }
 .manual-chart-drawing { position:absolute;z-index:3;pointer-events:none;border:2px solid;box-sizing:border-box;transform-origin:0 0 }
+.manual-trend { height:0;border:0;border-top:2px solid }
+.manual-vertical { top:0;border:0;border-left:2px dashed }
+.manual-fib { height:0;border:0;border-top:1px dashed;font-size:10px;line-height:1;white-space:nowrap;color:#e6d4a6 }
+.manual-position { border-width:1px }
+.manual-position-label { position:absolute;z-index:4;white-space:nowrap;font-size:10px;color:#e8eef6;background:#101923d9;padding:2px 5px;border-radius:4px }
 @media (min-width: 1250px) {
   .coachpanel { position: sticky; top: 78px; max-height: calc(100vh - 94px); overflow: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent }
 }

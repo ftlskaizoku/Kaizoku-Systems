@@ -36,7 +36,7 @@
 <div class="terminal-grid"><div class="chart-column"><article class="chart-card">
 <div class="chart-heading"><div class="instrument"><div class="instrument-icon">Au</div><div><h2>XAUUSD</h2><p class="mut">Gold / US Dollar · Dukascopy</p></div></div><div class="quote-block"><span>Last close</span><strong id="chartquote">—</strong></div></div>
 <div id="chartlegend" class="chart-legend" aria-label="Range line visibility"></div>
-<div class="chart-tools" role="toolbar" aria-label="Chart drawing tools"><span>Draw</span><button type="button" data-tool="select" aria-pressed="true">Pointer</button><button type="button" data-tool="hline" aria-pressed="false">Level</button><button type="button" data-tool="trend" aria-pressed="false">Trend line</button><button type="button" data-tool="zone" aria-pressed="false">Zone</button><button type="button" data-tool="erase" aria-pressed="false">Clear drawings</button><small id="toolstatus">Choose a tool, then click the chart.</small></div>
+<div class="chart-tools" role="toolbar" aria-label="Chart drawing tools"><span>Draw</span><button type="button" data-tool="select" aria-pressed="true">Pointer</button><button type="button" data-tool="hline" aria-pressed="false">Level</button><button type="button" data-tool="vline" aria-pressed="false">Vertical</button><button type="button" data-tool="trend" aria-pressed="false">Trend line</button><button type="button" data-tool="zone" aria-pressed="false">Rectangle</button><button type="button" data-tool="fib" aria-pressed="false">Fib retracement</button><button type="button" data-tool="long" aria-pressed="false">Long position</button><button type="button" data-tool="short" aria-pressed="false">Short position</button><button type="button" data-tool="erase" aria-pressed="false">Clear drawings</button><small id="toolstatus">Choose a tool, then click the chart.</small></div>
 <label>Replay data resolution<select id="dataframe"><option value="5" selected>M5 candles</option><option value="1">M1 candles</option></select></label>
 <div class="fields replay-fields"><label>Replay start (UTC)<input id="replaydate" type="datetime-local"></label>
 <label>Chart interval<select id="interval"><option value="1">M1</option><option value="5" selected>M5</option><option value="15">M15</option><option value="60">H1</option></select></label>
@@ -109,6 +109,8 @@
 <hr><h3>Local custom indicators</h3>
 <p class="mut">Enable indicators registered in <code>custom-indicators.js</code>. The included moving average is an example. Edit the file and refresh the page to load your own JavaScript indicators.</p>
 <div id="customappearance"></div>
+<hr><h3>Upload a local indicator</h3><p class="mut">Upload a trusted JavaScript indicator file that registers <code>window.ReplayIndicators</code> using the format shown in <code>custom-indicators.js</code>. The source is kept in your workspace database and runs in this private browser session.</p>
+<label>Indicator JavaScript file<input id="indicatorfile" type="file" accept=".js,text/javascript"></label><p id="indicatoruploadstatus" class="mut" role="status">No uploaded indicator file.</p>
 <p class="mut">Pine scripts run in TradingView. The local chart cannot execute Pine. Use the TradingView button for your existing Pine indicators, or port their calculations to the local indicator file.</p>
 <div class="actions"><button id="saveappearance" class="primary">Save appearance</button><button id="resetappearance">Reset appearance</button></div>
 <p id="appearancestatus" role="status" class="mut"></p>

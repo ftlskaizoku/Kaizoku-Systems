@@ -43,8 +43,30 @@ function renderChartBoxes(){
   }
   for(const d of window.kaizokuDrawings||[]){
     const x1=scale.timeToCoordinate(d.from),x2=scale.timeToCoordinate(d.to),y1=candles.priceToCoordinate(d.p1),y2=candles.priceToCoordinate(d.p2);
+    if(d.kind==='vertical'){
+      if(x1===null||!Number.isFinite(x1))continue;
+      const el=document.createElement('div');el.className='manual-chart-drawing manual-vertical';el.style.left=x1+'px';el.style.height=paneHeight+'px';el.style.borderColor=d.color||'#d6a5ef';boxLayer.append(el);continue;
+    }
     if([x1,x2,y1,y2].some(v=>v===null||!Number.isFinite(v)))continue;
-    const el=document.createElement('div');el.className='manual-chart-drawing';el.style.borderColor=d.color||'#e8b96b';
+    if(d.kind==='fib'){
+      const high=Math.max(d.p1,d.p2),low=Math.min(d.p1,d.p2),left=Math.min(x1,x2),width=Math.max(2,Math.abs(x2-x1));
+      for(const level of [0,.236,.382,.5,.618,.786,1]){
+        const y=candles.priceToCoordinate(high-(high-low)*level);if(!Number.isFinite(y))continue;
+        const el=document.createElement('div');el.className='manual-chart-drawing manual-fib';
+        Object.assign(el.style,{left:left+'px',top:y+'px',width:width+'px',borderColor:d.color||'#e8b96b'});
+        el.textContent=`${(level*100).toFixed(1)}% · ${(high-(high-low)*level).toFixed(3)}`;boxLayer.append(el);
+      }
+      continue;
+    }
+    if(d.kind==='position'){
+      const entry=candles.priceToCoordinate(d.entry),stop=candles.priceToCoordinate(d.stop),target=candles.priceToCoordinate(d.target),left=Math.min(x1,x2),width=Math.max(3,Math.abs(x2-x1));
+      if([entry,stop,target].some(v=>v===null||!Number.isFinite(v)))continue;
+      const area=(top,bottom,color)=>{const el=document.createElement('div');el.className='manual-chart-drawing manual-position';
+        Object.assign(el.style,{left:left+'px',top:Math.min(top,bottom)+'px',width:width+'px',height:Math.max(2,Math.abs(bottom-top))+'px',borderColor:color,background:color+'24'});boxLayer.append(el)};
+      area(entry,stop,'#ef8495');area(entry,target,'#58d4b8');
+      const label=document.createElement('span');label.className='manual-position-label';label.textContent=`${d.side} · Entry ${d.entry.toFixed(3)} · SL ${d.stop.toFixed(3)} · TP ${d.target.toFixed(3)} · 2R`;label.style.left=left+'px';label.style.top=Math.min(entry,stop,target)+'px';boxLayer.append(label);continue;
+    }
+    const el=document.createElement('div');el.className='manual-chart-drawing '+(d.kind==='zone'?'manual-zone':'manual-trend');el.style.borderColor=d.color||'#e8b96b';
     if(d.kind==='zone'){
       Object.assign(el.style,{left:Math.min(x1,x2)+'px',top:Math.min(y1,y2)+'px',width:Math.max(3,Math.abs(x2-x1))+'px',height:Math.max(3,Math.abs(y2-y1))+'px',background:(d.color||'#e8b96b')+'20'});
     }else{
@@ -58,7 +80,7 @@ chart.timeScale().subscribeVisibleLogicalRangeChange(scheduleBoxes);
 $('goldchart').addEventListener('wheel',scheduleBoxes,{passive:true});
 $('goldchart').addEventListener('pointermove',e=>{if(e.buttons)scheduleBoxes()});
 new ResizeObserver(scheduleBoxes).observe($('goldchart'));
-const indicatorDefinitions=(window.ReplayIndicators||[]).filter(x=>x&&typeof x.id==='string'&&typeof x.calculate==='function');
+let indicatorDefinitions=(window.ReplayIndicators||[]).filter(x=>x&&typeof x.id==='string'&&typeof x.calculate==='function');
 function rangeAppearance(name,kind){return appearance.ranges[kind==='IDR'?'IDR':name]}
 function renderChartLegend(){
   const legend=$('chartlegend');legend.replaceChildren();
@@ -168,6 +190,27 @@ function renderCustomIndicators(){
   }
   scheduleBoxes();
 }
+function loadUploadedIndicator(code){
+  new Function('window',code)(window);
+  const defs=(window.ReplayIndicators||[]).filter(x=>x&&typeof x.id==='string'&&typeof x.calculate==='function');
+  if(!defs.length)throw Error('File did not register any ReplayIndicators with a calculate() function.');
+  indicatorDefinitions=defs;appearance.plugins=appearance.plugins||{};buildAppearanceControls();previewAppearance();
+}
+get('/api/system?kind=settings').then(rows=>{
+  const uploaded=rows.find(r=>r.id==='uploadedIndicator');
+  if(uploaded?.data?.code){try{loadUploadedIndicator(uploaded.data.code);$('indicatoruploadstatus').textContent='Loaded '+uploaded.data.name+'. Enable the plots below and save your appearance.'}
+    catch(e){$('indicatoruploadstatus').textContent='Saved file could not load: '+e.message}}
+}).catch(()=>{});
+$('indicatorfile').onchange=async()=>{
+  const file=$('indicatorfile').files[0];if(!file)return;
+  if(file.size>250000){$('indicatoruploadstatus').textContent='Choose a JavaScript file under 250 KB.';return}
+  try{
+    const code=await file.text(),before=indicatorDefinitions;
+    try{loadUploadedIndicator(code)}catch(e){indicatorDefinitions=before;throw e}
+    await systemSave('settings','uploadedIndicator',{name:file.name,code});
+    $('indicatoruploadstatus').textContent='Uploaded '+file.name+'. Enable the plots below and save your appearance.';
+  }catch(e){$('indicatoruploadstatus').textContent='Upload failed: '+e.message}
+};
 function mergeAppearance(saved){
   const defaults=appearanceDefaults();if(!saved||typeof saved!=='object')return defaults;
   const ranges=Object.fromEntries(Object.keys(defaults.ranges).map(k=>[k,{...defaults.ranges[k],...saved.ranges?.[k]}]));
