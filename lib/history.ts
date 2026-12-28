@@ -1,7 +1,5 @@
 import { query } from './db.mjs';
-import { createRequire } from 'node:module';
-const require=createRequire(import.meta.url);
-const lzma=require('lzma') as {decompress:(data:number[])=>number[]|string};
+import lzma from 'lzma';
 export function validDay(s:unknown):s is string{
   if(typeof s!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(s))return false;
   const d=new Date(s+'T00:00:00Z');
