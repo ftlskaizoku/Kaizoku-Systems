@@ -6,12 +6,21 @@ Private XAUUSD replay, strategy review and trade journal workspace. Built with N
 
 1. Import this GitHub repository into Vercel as a Next.js project. Use Node.js 22.
 2. Add **Neon Postgres** from the Vercel Marketplace and connect it to the project. Set `DATABASE_URL` to the pooled connection string if the integration has not supplied it.
-3. In Vercel Environment Variables, set `APP_PASSWORD` to a unique password of at least 16 characters and `SESSION_SECRET` to a different random secret of at least 32 characters. Set them for each environment you use, then redeploy.
+3. In Vercel Environment Variables, set `SESSION_SECRET` to a random secret of at least 32 characters. Configure Google sign-in below or set `APP_PASSWORD` to a unique password of at least 16 characters for password login. Set variables for each environment you use, then redeploy.
 4. Open the deployment and sign in. Tables are created on first database access. The app refuses to use local SQLite in production.
 
 Generate a random secret with `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`. Keep all credentials out of Git. Preview environments should use a separate Neon branch and their own secrets.
 
-The login is designed for one owner. Sessions use signed, HttpOnly, SameSite cookies and a seven-day expiry. Mutation routes check the request origin, and login attempts are rate limited in the database. Rotate `SESSION_SECRET` to invalidate existing sessions. For a multi-user service, replace this with a managed identity provider and per-user authorization.
+The login is designed for one owner. Sessions use signed, HttpOnly, SameSite cookies and a seven-day expiry. Mutation routes check the request origin, and password login attempts are rate limited in the database. Rotate `SESSION_SECRET` to invalidate existing sessions. Google sign-in can replace the password fallback by leaving `APP_PASSWORD` empty. A multi-user service would require per-user data ownership and authorization.
+
+## Google sign-in
+
+1. In Google Cloud Console, configure the OAuth consent screen and create an OAuth client of type **Web application**. For a testing app, add your Google account as a test user.
+2. Add the exact authorized redirect URI `https://YOUR-VERCEL-DOMAIN/api/auth/google/callback`. For local development, add `http://localhost:3000/api/auth/google/callback` as well.
+3. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI` and `GOOGLE_ALLOWED_EMAIL` in Vercel Environment Variables. The redirect URI must match the registered URI. Set `GOOGLE_ALLOWED_EMAIL` to your Google account email and keep `SESSION_SECRET` configured.
+4. Redeploy and select **Continue with Google**. The first verified sign-in registers the owner by Google's stable subject ID. Later sign-ins must match that ID and the configured email.
+
+For local testing, put the same variables in `.env.local` and use the localhost redirect URI. Never commit the client secret. Existing workspace data remains private to the owner. Changing the owner requires an intentional update to the `google_accounts` record as well as the allowlist.
 
 ## Local development
 
