@@ -294,9 +294,20 @@ function draw(fit=false){
   });
   else if(followReplay)chart.timeScale().scrollToRealTime();
   if(cursor!==null)$('replaystatus').textContent='Bar closed '+utcInput((cursor+activeDataFrame*60)*1000).replace('T',' ')+' UTC · '+minuteBars.at(-1).close.toFixed(3);
+  window.kzTimelineUpdate?.(cursor,minuteBars,futureBars,Boolean(position));
   if(typeof renderCoach==='function')renderCoach();
   if(typeof queueSnapshot==='function')queueSnapshot();
 }
+window.kzSeekReplay=target=>{
+  if(position)return {ok:false,message:'Close the open position before seeking the replay timeline.'};
+  if(cursor===null||!minuteBars.length)return {ok:false,message:'Start a replay before using the timeline.'};
+  pause();
+  const all=[...minuteBars,...futureBars];let i=0;
+  while(i+1<all.length&&all[i+1].time<=target)i++;
+  minuteBars=all.slice(0,i+1);futureBars=all.slice(i+1);cursor=minuteBars.at(-1).time;
+  lastOverlayBucket=null;setFollowReplay(false);draw(true);
+  return {ok:true,time:cursor};
+};
 function setFollowReplay(value){followReplay=value;$('followreplay').setAttribute('aria-pressed',String(value));$('followreplay').textContent=value?'Following latest':'Resume follow'}
 document.getElementById('followreplay').onclick=()=>setFollowReplay(!followReplay);
 const chartPanel=document.querySelector('.chart-card');

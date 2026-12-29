@@ -6,6 +6,8 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .kz-top{overflow-x:auto;white-space:nowrap}
 .kz-bottom{flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;min-height:40px;max-height:96px;align-content:center}
 .kz-bottom #replaystatus{flex:1 1 240px;min-width:180px;margin:0;white-space:normal}
+.kz-timeline{display:flex;align-items:center;gap:6px;flex:1 1 220px;min-width:180px;padding:0 5px;color:#a6bac7;font-size:10px;font-variant-numeric:tabular-nums}
+.kz-timeline input{width:100%;min-width:80px;margin:0;padding:0;accent-color:#e8b96b}.kz-timeline time{min-width:94px;text-align:right}
 .kz-ws button,.kz-ws select{min-height:32px;width:auto;margin:0;padding:4px 10px;font-size:13px}.kz-top .on{border-color:var(--accent);color:var(--accent)}.kz-end{margin-left:auto}
 .kz-ws .chart-tools{display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;margin:0;padding:4px;overflow-y:auto;border:0;min-height:0}.kz-ws .chart-tools>span{display:none}
 .kz-ws .chart-tools button{flex:none;width:36px;height:34px;padding:0;font-size:0;display:grid;place-items:center}
@@ -29,6 +31,20 @@ btn('⛶',top,()=>document.fullscreenElement?document.exitFullscreen():ws.reques
 const find=re=>[...sec.querySelectorAll('button')].find(b=>re.test(b.textContent.trim()));
 const controls=[$('loadreplay'),$('playreplay'),find(/^Step/),$('speed'),$('followreplay'),find(/^Buy/),find(/^Sell/),find(/^Close pos/),$('replaystatus'),status];
 controls.forEach(n=>n&&bottom.append(n));
+const timeline=el('div','kz-timeline',bottom),timelineRange=el('input','',timeline),timelineTime=el('time','',timeline);
+timelineRange.type='range';timelineRange.min='0';timelineRange.max='0';timelineRange.value='0';timelineRange.disabled=true;timelineRange.title='Seek within candles currently loaded for this replay';
+let replayTimeline=[],draggingTimeline=false;
+const fmtTime=t=>t?new Date(t*1000).toISOString().slice(0,16).replace('T',' ')+' UTC':'No replay loaded';
+timelineRange.onpointerdown=()=>{draggingTimeline=true};timelineRange.oninput=()=>{const i=Number(timelineRange.value);timelineTime.textContent=fmtTime(replayTimeline[i]?.time)};
+timelineRange.onchange=()=>{draggingTimeline=false;const bar=replayTimeline[Number(timelineRange.value)];if(!bar)return;const result=window.kzSeekReplay?.(bar.time);if(result&&!result.ok)$('replaystatus').textContent=result.message};
+window.kzTimelineUpdate=(at,past,future,hasPosition)=>{
+  if(draggingTimeline)return;
+  replayTimeline=[...past,...future];timelineRange.disabled=!at||!replayTimeline.length||hasPosition;
+  timelineRange.max=String(Math.max(0,replayTimeline.length-1));
+  let i=0;while(i+1<replayTimeline.length&&replayTimeline[i+1].time<=at)i++;
+  timelineRange.value=String(i);timelineTime.textContent=fmtTime(at);
+  timelineRange.title=hasPosition?'Close the open position before seeking.':'Seek within candles currently loaded for this replay.';
+};
 const coach=$('coachstrategy')?.closest('.coachpanel,aside,article'),sim=$('simstop')?.closest('article');
 if(coach&&coach!==card)pages.Review.append(coach);
 if(sim&&sim!==card&&sim!==coach)pages.Order.append(sim);
