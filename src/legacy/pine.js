@@ -6,7 +6,7 @@ const worker=new Worker('/legacy/pine-worker.js');
 const cv=document.createElement('canvas');cv.style.cssText='position:absolute;left:0;top:0;z-index:3;pointer-events:none';host.append(cv);
 const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin:8px 0';
 panel.innerHTML='<input type="file" accept=".pine,.txt" aria-label="Pine script file"><textarea rows="6" placeholder="Or paste Pine Script v5 or v6 here" style="width:100%"></textarea><button type="button">Add to chart</button><div></div><p class="mut" role="status"></p><p class="mut">PineTS is an independent LuxAlgo project, not affiliated with TradingView. <a href="/licenses/PINETS-LICENSE.txt" target="_blank" rel="noopener">AGPL-3.0 license</a> · <a href="https://github.com/LuxAlgo/PineTS" target="_blank" rel="noopener">source and documentation</a>.</p>';
-host.parentElement.after(panel);
+(window.kzIndicatorsPanel||host.parentElement).append(panel);
 const [file,text,add,list,msg]=panel.children;
 const open=document.createElement('button');open.type='button';open.textContent='Pine scripts';open.onclick=()=>{panel.hidden=!panel.hidden};
 document.querySelector('.chart-tools').append(open);kzIcon(open);

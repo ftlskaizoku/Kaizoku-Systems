@@ -42,7 +42,7 @@ function renderChartBoxes(){
     if(b.title){const title=document.createElement('span');title.textContent=b.title;title.style.color=color;el.append(title)}
     boxLayer.append(el);
   }
-  for(const d of window.kaizokuDrawings||[]){
+  if(!window.kzDrawInstalled)for(const d of window.kaizokuDrawings||[]){
     const x1=scale.timeToCoordinate(d.from),x2=scale.timeToCoordinate(d.to),y1=candles.priceToCoordinate(d.p1),y2=candles.priceToCoordinate(d.p2);
     if(d.kind==='vertical'){
       if(x1===null||!Number.isFinite(x1))continue;
