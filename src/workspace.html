@@ -104,9 +104,9 @@
 </section>
 </div></section>
 <section id="appearance" class="tab" hidden><article>
-<h2>Chart indicators</h2><p class="mut">Customize the local replay chart. Settings are saved on this computer.</p>
+<h2>Chart indicators</h2><p class="mut">Customize the replay chart. Your settings are saved with your signed-in workspace.</p>
 <h3>Candles and background</h3><div id="candleappearance" class="fields"></div>
-<hr><h3>Session indicator settings</h3><p class="mut">Define the range windows in New York time. The replay calculates RDR/ODR/Asia and their IDR ranges from these windows.</p>
+<hr><h3>Session indicator settings</h3><p class="mut">Define the range windows in New York time. The replay calculates RDR/ODR/Asia and their IDR ranges from these windows. Native session boxes and range lines end with the defining session, matching the default non-extended DR/IDR indicator. The DR/IDR box defaults to IDR bodies with a translucent gray fill; the Asian box uses aqua.</p>
 <div class="fields"><label>RDR start<input id="rdrstart" type="time" value="09:30"></label><label>RDR end<input id="rdrend" type="time" value="10:30"></label>
 <label>ADR start<input id="adrstart" type="time" value="19:30"></label><label>ADR end<input id="adrend" type="time" value="20:30"></label>
 <label>ODR start<input id="odrstart" type="time" value="03:00"></label><label>ODR end<input id="odrend" type="time" value="04:00"></label>
@@ -121,7 +121,7 @@
 <div id="customappearance"></div>
 <hr><h3>Upload a local indicator</h3><p class="mut">Upload a trusted JavaScript indicator file that registers <code>window.ReplayIndicators</code> using the format shown in <code>custom-indicators.js</code>. The source is kept in your workspace database and runs in this private browser session.</p>
 <label>Indicator JavaScript file<input id="indicatorfile" type="file" accept=".js,text/javascript"></label><p id="indicatoruploadstatus" class="mut" role="status">No uploaded indicator file.</p>
-<p class="mut">Use Indicators on the replay chart to add an FX Replay JavaScript indicator or Pine v5/v6 script. Scripts run in a browser worker on up to 1,500 visible candles and save in this browser. Price-chart plots, lines, boxes and labels are supported; separate panes and some script features are not. FX Replay JavaScript settings are changed in the script code.</p>
+<p class="mut">Use Indicators on the replay chart to add an FX Replay JavaScript indicator or Pine v5/v6 script. Scripts run in a browser worker on up to 1,500 visible candles and sync with your workspace database. Price-chart plots, lines, boxes and labels are supported; separate panes and some script features are not. FX Replay JavaScript settings are changed in the script code.</p>
 <div class="actions"><button id="saveappearance" class="primary">Save appearance</button><button id="resetappearance">Reset appearance</button></div>
 <p id="appearancestatus" role="status" class="mut"></p>
 </article></section>

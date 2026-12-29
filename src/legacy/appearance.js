@@ -1,12 +1,12 @@
-const appearanceDefaults=()=>({version:4,
+const appearanceDefaults=()=>({version:5,
   candles:{up:'#58d4b8',down:'#ef8495',background:'#0b141d',grid:'#1b2d3a'},
   ranges:Object.fromEntries(['RDR','ADR','ODR','Asia','IDR'].map(name=>[name,{
-    enabled:name==='RDR'||name==='ODR'||name==='Asia'||name==='IDR',labels:true,box:true,opacity:name==='Asia'?18:12,color:name==='IDR'?'#ef8495':name==='Asia'?'#63c8d9':'#aab5c1',
-    width:1,style:2
-  }])),plugins:{}
+    enabled:name==='RDR'||name==='ODR'||name==='Asia'||name==='IDR',labels:true,box:true,opacity:name==='Asia'?30:12,color:name==='IDR'?'#f23645':name==='Asia'?'#00bcd4':'#787b86',
+    width:1,style:name==='IDR'?2:0
+  }])),boxType:'IDR',boxColor:'#787b86',boxOpacity:25,plugins:{}
 });
-let appearance=appearanceDefaults(),customSeries=[],customLevels=[],rangeBoxes=[],customZones=[];
-const boxLayer=document.createElement('div');boxLayer.className='chart-box-layer';$('goldchart').append(boxLayer);
+let appearance=appearanceDefaults(),customSeries=[],customLevels=[],rangeBoxes=[],rangeLevels=[],customZones=[];
+const boxLayer=document.createElement('div');boxLayer.className='chart-box-layer';boxLayer.style.cssText='position:absolute;left:0;top:0;z-index:2;pointer-events:none;overflow:hidden';$('goldchart').append(boxLayer);
 let boxFrame=0;
 function scheduleBoxes(){
   if(boxFrame)return;
@@ -14,6 +14,7 @@ function scheduleBoxes(){
 }
 window.renderChartBoxes=scheduleBoxes;
 function setRangeBoxes(boxes){rangeBoxes=boxes;scheduleBoxes()}
+function setRangeLevels(levels){rangeLevels=levels;scheduleBoxes()}
 function renderChartBoxes(){
   boxLayer.replaceChildren();
   if(cursor===null||!minuteBars.length)return;
@@ -22,6 +23,7 @@ function renderChartBoxes(){
   boxLayer.style.width=paneWidth+'px';boxLayer.style.height=paneHeight+'px';
   const boxes=[];
   for(const b of rangeBoxes){
+    if(b.name!=='Asia'&&b.kind!==appearance.boxType)continue;
     const a=rangeAppearance(b.name,b.kind);
     if(a.enabled&&a.box)boxes.push({...b,color:a.color,opacity:a.opacity,title:b.name+(b.kind==='IDR'?' IDR':''),width:a.width});
   }
@@ -32,15 +34,28 @@ function renderChartBoxes(){
     if((x2===null||!Number.isFinite(x2))&&to>=minuteBars.at(-1).time)x2=paneWidth;
     const y1=candles.priceToCoordinate(b.high),y2=candles.priceToCoordinate(b.low);
     if([x1,x2,y1,y2].some(v=>v===null||!Number.isFinite(v)))continue;
-    const color=/^#[0-9a-f]{6}$/i.test(b.color)?b.color:'#a6bac7';
+    const color=b.name==='Asia'?a.color:(/^#[0-9a-f]{6}$/i.test(appearance.boxColor)?appearance.boxColor:'#787b86');
     const el=document.createElement('div');el.className='chart-range-box';
     const left=Math.min(x1,x2),top=Math.min(y1,y2);
-    Object.assign(el.style,{left:left+'px',top:top+'px',width:Math.max(2,Math.abs(x2-x1))+'px',
-      height:Math.max(2,Math.abs(y2-y1))+'px',borderColor:color,borderWidth:Math.max(1,Math.min(4,Number(b.width)||1))+'px'});
-    const fill=document.createElement('div');fill.className='chart-range-fill';fill.style.background=color;
-    fill.style.opacity=String(Math.max(0,Math.min(100,Number(b.opacity)||0))/100);el.append(fill);
-    if(b.title){const title=document.createElement('span');title.textContent=b.title;title.style.color=color;el.append(title)}
+    Object.assign(el.style,{position:'absolute',boxSizing:'border-box',left:left+'px',top:top+'px',width:Math.max(2,Math.abs(x2-x1))+'px',
+      height:Math.max(2,Math.abs(y2-y1))+'px',borderStyle:'solid',borderColor:b.name==='Asia'?color:'transparent',borderWidth:b.name==='Asia'?Math.max(1,Math.min(4,Number(b.width)||1))+'px':'0'});
+    const fill=document.createElement('div');fill.className='chart-range-fill';fill.style.cssText='position:absolute;inset:0;pointer-events:none';fill.style.background=color;
+    fill.style.opacity=String(Math.max(0,Math.min(100,Number(b.name==='Asia'?a.opacity:appearance.boxOpacity)||0))/100);el.append(fill);
+    if(b.title){const title=document.createElement('span');title.textContent=b.title;title.style.cssText='position:absolute;left:3px;top:2px;color:'+color+';font:10px system-ui;white-space:nowrap';el.append(title)}
     boxLayer.append(el);
+  }
+  for(const l of rangeLevels){
+    const a=rangeAppearance(l.name,l.kind);if(!a?.enabled||!Number.isFinite(l.price))continue;
+    const from=Math.floor(l.from/span)*span,to=Math.floor(l.to/span)*span;
+    const x1=scale.timeToCoordinate(from);let x2=scale.timeToCoordinate(to);
+    if((x2===null||!Number.isFinite(x2))&&to>=minuteBars.at(-1).time)x2=paneWidth;
+    const y=candles.priceToCoordinate(l.price);if([x1,x2,y].some(v=>v===null||!Number.isFinite(v)))continue;
+    const color=/^#[0-9a-f]{6}$/i.test(l.color||'')?l.color:/^#[0-9a-f]{6}$/i.test(a.color)?a.color:'#a6bac7';
+    const line=document.createElement('div');line.className='chart-range-line';
+    Object.assign(line.style,{position:'absolute',height:'0',pointerEvents:'none',left:Math.min(x1,x2)+'px',top:y+'px',width:Math.max(1,Math.abs(x2-x1))+'px',borderTopColor:color,
+      borderTopWidth:Math.max(1,Math.min(4,Number(l.width??a.width)||1))+'px',borderTopStyle:Number(l.style??a.style)===1?'dotted':Number(l.style??a.style)===2?'dashed':'solid'});
+    if(a.labels){const label=document.createElement('span');label.textContent=l.title+' · '+l.price.toFixed(2);label.style.cssText='position:absolute;right:2px;top:-15px;padding:1px 4px;background:#0b141dcc;color:'+color+';font:10px system-ui;white-space:nowrap';line.append(label)}
+    boxLayer.append(line);
   }
   if(!window.kzDrawInstalled)for(const d of window.kaizokuDrawings||[]){
     const x1=scale.timeToCoordinate(d.from),x2=scale.timeToCoordinate(d.to),y1=candles.priceToCoordinate(d.p1),y2=candles.priceToCoordinate(d.p2);
@@ -123,6 +138,10 @@ function buildAppearanceControls(){
   for(const [key,label] of [['up','Bull candle'],['down','Bear candle'],['background','Background'],['grid','Grid']]){
     appearanceField(candle,label,'color',appearance.candles[key],v=>appearance.candles[key]=v);
   }
+  const boxMode=document.createElement('div');boxMode.className='trade';const modeFields=document.createElement('div');modeFields.className='fields';boxMode.append(Object.assign(document.createElement('h4'),{textContent:'DR / IDR box'}),modeFields);ranges.append(boxMode);
+  appearanceField(modeFields,'Box price range','select',appearance.boxType,v=>appearance.boxType=v,{choices:[['DR','DR high / low'],['IDR','IDR candle bodies']]});
+  appearanceField(modeFields,'DR / IDR box color','color',appearance.boxColor,v=>appearance.boxColor=v);
+  appearanceField(modeFields,'DR / IDR box opacity (%)','number',appearance.boxOpacity,v=>appearance.boxOpacity=v,{min:0,max:100,step:1});
   for(const name of ['RDR','ADR','ODR','Asia','IDR']){
     const a=appearance.ranges[name],box=document.createElement('div');box.className='trade';
     const title=document.createElement('h4');title.textContent=name==='IDR'?'IDR lines for RDR, ADR and ODR':name+' high and low';
@@ -130,7 +149,7 @@ function buildAppearanceControls(){
     appearanceField(fields,'Show lines','checkbox',a.enabled,v=>a.enabled=v);
     appearanceField(fields,'Show price labels','checkbox',a.labels,v=>a.labels=v);
     appearanceField(fields,'Show range box','checkbox',a.box,v=>a.box=v);
-    appearanceField(fields,'Box fill opacity (%)','number',a.opacity,v=>a.opacity=v,{min:0,max:100,step:1});
+    if(name==='Asia')appearanceField(fields,'Box fill opacity (%)','number',a.opacity,v=>a.opacity=v,{min:0,max:100,step:1});
     appearanceField(fields,'Color','color',a.color,v=>a.color=v);
     appearanceField(fields,'Width','number',a.width,v=>a.width=v,{min:1,max:4,step:1});
     appearanceField(fields,'Line style','select',a.style,v=>a.style=Number(v),{choices:styleChoices});
@@ -215,8 +234,9 @@ $('indicatorfile').onchange=async()=>{
 function mergeAppearance(saved){
   const defaults=appearanceDefaults();if(!saved||typeof saved!=='object')return defaults;
   const ranges=Object.fromEntries(Object.keys(defaults.ranges).map(k=>[k,{...defaults.ranges[k],...saved.ranges?.[k]}]));
-  if(saved.version!==4){ranges.ODR.enabled=true;ranges.ADR.enabled=false;ranges.IDR.enabled=true;for(const k of Object.keys(ranges)){ranges[k].box=true;ranges[k].labels=true;ranges[k].color=defaults.ranges[k].color}}
-  return {version:4,candles:{...defaults.candles,...saved.candles},ranges,plugins:saved.plugins||{}};
+  if(saved.version!==4&&saved.version!==5){ranges.ODR.enabled=true;ranges.ADR.enabled=false;ranges.IDR.enabled=true;for(const k of Object.keys(ranges)){ranges[k].box=true;ranges[k].labels=true;ranges[k].color=defaults.ranges[k].color}}
+  if(saved.version===4){for(const [k,oldColor] of Object.entries({RDR:'#aab5c1',ADR:'#aab5c1',ODR:'#aab5c1',Asia:'#63c8d9',IDR:'#ef8495'}))if(saved.ranges?.[k]?.color===oldColor)ranges[k].color=defaults.ranges[k].color;if(saved.ranges?.Asia?.opacity===18)ranges.Asia.opacity=30;for(const k of ['RDR','ADR','ODR','Asia'])if(saved.ranges?.[k]?.style===2)ranges[k].style=0}
+  return {version:5,candles:{...defaults.candles,...saved.candles},ranges,boxType:saved.boxType==='DR'?'DR':'IDR',boxColor:saved.boxColor||defaults.boxColor,boxOpacity:Number.isFinite(Number(saved.boxOpacity))?Number(saved.boxOpacity):defaults.boxOpacity,plugins:saved.plugins||{}};
 }
 $('saveappearance').onclick=async()=>{
   try{await systemSave('settings','chartAppearance',appearance);$('appearancestatus').textContent='Appearance saved.'}

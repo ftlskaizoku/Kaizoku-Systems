@@ -217,8 +217,9 @@ function nyParts(time){
 }
 function levelLines(){
   lines.forEach(l=>candles.removePriceLine(l));lines=[];
-  const boxes=[];
+  const boxes=[],rangeLevels=[];
   if(typeof setRangeBoxes==='function')setRangeBoxes(boxes);
+  if(typeof setRangeLevels==='function')setRangeLevels(rangeLevels);
   if(!minuteBars.length)return;
   const now=nyParts(cursor),groups={RDR:{},ADR:{},ODR:{},Asia:{}};
   const mins=s=>Number(s.slice(0,2))*60+Number(s.slice(3,5));
@@ -240,12 +241,7 @@ function levelLines(){
     g.bars.push(b);
     }
   }
-  const add=(price,name,kind,title)=>{
-    const a=typeof rangeAppearance==='function'?rangeAppearance(name,kind):
-      {enabled:true,color:kind==='IDR'?'#ef8495':name==='Asia'?'#e8b96b':'#7daaf0',style:2,width:1,labels:true};
-    if(a.enabled)lines.push(candles.createPriceLine({price,color:a.color,title:a.labels?title:'',
-      lineStyle:Number(a.style),lineWidth:Number(a.width),axisLabelVisible:a.labels}));
-  };
+  const add=(price,name,kind,title,from,to,style,color)=>rangeLevels.push({price,name,kind,title,from,to,style,color});
   for(const [name,days] of Object.entries(groups)){
     const [,start,end]=windows.find(w=>w[0]===name);
     const nextDay=(()=>{const d=new Date(now.day+'T12:00:00Z');d.setUTCDate(d.getUTCDate()+1);return d.toISOString().slice(0,10)})();
@@ -256,9 +252,8 @@ function levelLines(){
       return (complete||active)&&g.first>=start&&g.first<start+15;
     }).sort(([a],[b])=>b.localeCompare(a));
     if(!valid.length)continue;
-    const [rangeDay,g]=valid[0];
-    add(g.high,name,'DR',name+' H');add(g.low,name,'DR',name+' L');
-    const from=g.bars[0].time,to=minuteBars.at(-1).time+Number($('interval').value)*60;
+    const [rangeDay,g]=valid[0],from=g.bars[0].time,to=g.bars.at(-1).time+Number($('interval').value)*60;
+    if(name!=='Asia'){add(g.high,name,'DR',name+' H',from,to);add(g.low,name,'DR',name+' L',from,to)}
     if(name==='Asia'){
       let risingHigh=-Infinity,risingLow=Infinity;const span=Number($('interval').value)*60;
       g.bars.forEach((bar,i)=>{risingHigh=Math.max(risingHigh,bar.high);risingLow=Math.min(risingLow,bar.low);
@@ -268,17 +263,18 @@ function levelLines(){
       const completed=rangeDay<now.day||(rangeDay===now.day&&now.minute>=end);
       if(completed&&rangeSettings.asiadeviations==='true'){
         const deviation=g.high-g.low,steps=Math.max(1,Math.min(10,Number(rangeSettings.asiadeviationmult)||2));
-        for(let n=1;n<=steps;n++){add(g.high+deviation*n,'Asia','DR','Asia +'+n+' deviation');add(g.low-deviation*n,'Asia','DR','Asia -'+n+' deviation')}
+        for(let n=1;n<=steps;n++){add(g.high+deviation*n,'Asia','DR','Asia +'+n+' deviation',from,to);add(g.low-deviation*n,'Asia','DR','Asia -'+n+' deviation',from,to)}
       }
     }else boxes.push({name,kind:'DR',high:g.high,low:g.low,from,to});
     if(name!=='Asia'){
-      const body=rangeBodies(g.bars);add(body.bodyHigh,name,'IDR',name+' IDR H');add(body.bodyLow,name,'IDR',name+' IDR L');
-      if(rangeSettings.showdrmid==='true')add((g.high+g.low)/2,name,'DR',name+' DR mid');
-      if(rangeSettings.showidrmid==='true')add((body.bodyHigh+body.bodyLow)/2,name,'IDR',name+' IDR mid');
-      if(rangeSettings.showrangeopen==='true')add(g.bars[0].open,name,'DR',name+' open');
+      const body=rangeBodies(g.bars);add(body.bodyHigh,name,'IDR',name+' IDR H',from,to);add(body.bodyLow,name,'IDR',name+' IDR L',from,to);
+      if(rangeSettings.showdrmid==='true')add((g.high+g.low)/2,name,'DR',name+' DR mid',from,to,1,'#787b86');
+      if(rangeSettings.showidrmid==='true')add((body.bodyHigh+body.bodyLow)/2,name,'IDR',name+' IDR mid',from,to,1,'#787b86');
+      if(rangeSettings.showrangeopen==='true')add(g.bars[0].open,name,'Open',name+' open',from,to,1,'#089981');
       boxes.push({name,kind:'IDR',high:body.bodyHigh,low:body.bodyLow,from,to})}
   }
   if(typeof setRangeBoxes==='function')setRangeBoxes(boxes);
+  if(typeof setRangeLevels==='function')setRangeLevels(rangeLevels);
 }
 function draw(fit=false){
   const chartBars=aggregate().slice(-1500);
