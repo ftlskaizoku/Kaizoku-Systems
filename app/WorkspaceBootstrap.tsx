@@ -4,6 +4,12 @@ declare global { interface Window { __kaizokuBoot?: Promise<void> } }
 const scripts=['lightweight-charts.js','app.js','replay.js','system.js','coach.js','custom-indicators.js','appearance.js','insights.js','upgrades.js','chart-pro.js','pine.js','draw.js','fx-layout.js','study.js','trade.js','home.js'];
 function boot(){
   if(!window.__kaizokuBoot)window.__kaizokuBoot=(async()=>{
+    await new Promise<void>((resolve,reject)=>{
+      const script=document.createElement('script');script.src='/legacy/workspace-storage.js';
+      script.onload=()=>resolve();script.onerror=()=>reject(Error('Could not load workspace storage'));
+      document.body.appendChild(script);
+    });
+    await (window as typeof window & { kzInitWorkspaceStorage?:()=>Promise<void> }).kzInitWorkspaceStorage?.();
     for(const file of scripts)await new Promise<void>((resolve,reject)=>{
       const script=document.createElement('script');script.src='/legacy/'+file;
       script.onload=()=>resolve();script.onerror=()=>reject(Error('Could not load '+file));

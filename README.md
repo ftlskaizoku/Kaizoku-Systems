@@ -6,8 +6,8 @@ Kaizoku Systems is a private workspace for manually backtesting XAUUSD (gold), r
 
 - Download or import XAUUSD candles, choose a replay start, and step through price action at your own pace.
 - Review Asia, DR and IDR ranges, mark levels, and record your own structure, zone, rejection and ZMB observations. The chart starts with fewer range lines; additional lines remain available in Chart indicators.
-- Draw horizontal levels, trend lines and zones on the local replay chart. These drawings are saved in that browser.
-- Use the chart-side drawing toolbar, navigation controls, and FX Replay JavaScript or Pine Script v5/v6 upload and paste. Scripts run in a browser worker against up to 1,500 visible candles and are saved in that browser; the renderer supports price-chart plots, lines, boxes and labels.
+- Draw horizontal levels, trend lines and zones on the replay chart. Drawings and indicator scripts are mirrored to your signed-in workspace database and included in complete backups.
+- Use the chart-side drawing toolbar, navigation controls, and FX Replay JavaScript or Pine Script v5/v6 upload and paste. Scripts run in a browser worker against up to 1,500 visible candles; the renderer supports price-chart plots, lines, boxes and labels.
 - Plan stops and targets, simulate positions during replay, and record entry, stop, target and exit with the trade.
 - Explore win rate, net R, expectancy, drawdown, weekday, month, UTC entry-time, confluence and 10:00 New York open results.
 - Read local rule-based pattern summaries from your journal. They use saved records in the browser and do not require a paid AI API key.
@@ -28,12 +28,12 @@ Kaizoku Systems is distributed under the GNU Affero General Public License v3.0 
 | Chart | TradingView Lightweight Charts | Local candlesticks, drawing tools and navigation |
 | Pine runtime | PineTS by LuxAlgo, in a Web Worker | Runs supported Pine v5/v6 scripts against local replay candles |
 | Workspace interface | HTML, CSS, browser JavaScript | Replay controls, checklists, journal and analytics |
-| Storage | PostgreSQL on Neon | Production candles, trades, settings and saved sessions |
+| Storage | PostgreSQL on Neon | Production candles, trades, chart drawings, indicator scripts, account preferences and saved sessions |
 | Local development | SQLite | Optional database when no development `DATABASE_URL` is set |
 | Authentication | Google OAuth, signed cookies | Owner sign-in and private API access |
 | Hosting | Vercel | Runs the Next.js application from the GitHub repository |
 
-The browser loads the authenticated workspace and requests candles from Next.js API routes. Those routes read and write PostgreSQL in production. Historical downloads are saved in the database, and the replay reveals candles as you advance. Strategy reviews and journal entries are stored separately from the market data.
+The browser loads the authenticated workspace and requests candles from Next.js API routes. Those routes read and write PostgreSQL in production. Historical downloads are saved in the database, and the replay reveals candles as you advance. The first signed-in load copies existing `kaizoku-*` browser settings, drawings and scripts into that user's database record; subsequent edits sync automatically. Strategy reviews and journal entries are stored separately from the market data.
 
 ### Inviting friends
 
@@ -121,9 +121,9 @@ Matching IDs and candle timestamps are updated. Back up the target first. The Wo
 
 ## Data and replay
 
-Postgres stores candles, download status, journal entries and screenshots, strategy reviews, layouts, settings, sessions and test runs. Screenshots are stored in the trade data for this personal workspace. New uploads are limited to 2 MB. For larger collections, move images to private object storage.
+Postgres stores candles, download status, journal entries and screenshots, strategy reviews, layouts, settings, sessions, test runs, drawings and indicator scripts. Screenshots are stored in the trade data for this personal workspace. New uploads are limited to 2 MB. For larger collections, move images to private object storage.
 
-Historical downloads run one day at a time while the browser remains open. Provider availability and terms apply. Cached days are skipped. Pine scripts, their outputs, and uploaded JavaScript indicators are kept in the current browser. Indicator scripts and strategy logic are served only after sign-in.
+Historical downloads run one day at a time while the browser remains open. Provider availability and terms apply. Cached days are skipped. Pine scripts, their outputs, and uploaded JavaScript indicators are stored in the signed-in user's workspace database. Indicator scripts and strategy logic are served only after sign-in.
 
 ### Free closed-year XAUUSD M5 downloads
 
