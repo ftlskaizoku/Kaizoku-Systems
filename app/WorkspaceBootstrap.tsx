@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 declare global { interface Window { __kaizokuBoot?: Promise<void> } }
-const scripts=['lightweight-charts.js','app.js','replay.js','system.js','coach.js','custom-indicators.js','appearance.js','insights.js','upgrades.js','chart-pro.js','pine.js','draw.js','fx-layout.js'];
+const scripts=['lightweight-charts.js','app.js','replay.js','system.js','coach.js','custom-indicators.js','appearance.js','insights.js','upgrades.js','chart-pro.js','pine.js','draw.js','fx-layout.js','study.js'];
 function boot(){
   if(!window.__kaizokuBoot)window.__kaizokuBoot=(async()=>{
     for(const file of scripts)await new Promise<void>((resolve,reject)=>{
