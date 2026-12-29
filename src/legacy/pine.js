@@ -27,6 +27,14 @@ function settings(x){const all=fields(x.src),inputs={};form.replaceChildren(Obje
   if(!all.length)form.append(' has no editable settings.');
   form.append(small('Apply',()=>{x.src=setValues(x.src,Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.type==='checkbox'?i.checked:i.value])));x.tuned=true;form.hidden=true;results=[];store()}),small('Cancel',()=>{form.hidden=true}));form.hidden=false}
 const small=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='min-height:0;padding:1px 6px;margin-left:4px;font-size:11px';b.onclick=fn;return b};
+window.kzIndicatorObjects=()=>scripts.map((x,index)=>({index,name:x.name,hidden:Boolean(x.off)}));
+window.kzManageIndicator=(index,action,value)=>{const x=scripts[index];if(!x)return false;
+  if(action==='visible')x.off=!x.off;
+  else if(action==='rename')x.name=value;
+  else if(action==='edit'){editing=index;title.value=x.name;text.value=x.src;add.textContent='Save changes';panel.hidden=false}
+  else if(action==='delete'){scripts.splice(index,1);editing=-1;results=[]}
+  else return false;
+  if(action!=='edit')store();return true};
 const open=document.createElement('button');open.type='button';open.textContent='Pine scripts';open.onclick=()=>{panel.hidden=!panel.hidden};
 document.querySelector('.chart-tools').append(open);kzIcon(open);
 let name='';

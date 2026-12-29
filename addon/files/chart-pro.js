@@ -15,22 +15,39 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .kz-ws #goldchart{height:100%;min-height:0;min-width:0;border:0;border-radius:0;position:relative}
 .kz-side{box-sizing:border-box;width:clamp(300px,28vw,380px);max-width:calc(100vw - 56px);min-width:0;overflow:auto;padding:10px;border-left:1px solid var(--line);min-height:0}
 .kz-side[hidden]{display:none!important}.kz-side>div{min-width:0}.kz-side .fields{grid-template-columns:minmax(0,1fr)}.kz-side label{min-width:0}
+.kz-object-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px;align-items:center;padding:8px 0;border-bottom:1px solid #263247}.kz-object-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}.kz-object-type{display:block;color:#91a3bb;font-size:10px}.kz-object-actions{display:flex;gap:3px}.kz-object-actions button{min-height:26px;padding:2px 6px;font-size:10px}
 .kz-nav{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:2px;opacity:.7}</style>`);
 const el=(tag,cls,parent)=>{const n=document.createElement(tag);n.className=cls||'';parent?.append(n);return n};
 const btn=(label,parent,fn)=>{const b=el('button','',parent);b.type='button';b.textContent=label;b.onclick=fn;return b};
 const ws=el('div','kz-ws'),top=el('div','kz-top',ws);ws.append(tools,host);
 const side=el('div','kz-side',ws),bottom=el('div','kz-bottom',ws);
-const pages={};for(const n of ['Setup','Order','Review','Indicators'])pages[n]=el('div','',side);window.kzIndicatorsPanel=pages.Indicators;
-let current;const open=n=>{current=current===n?null:n;side.hidden=!current;for(const k in pages)pages[k].hidden=k!==current};
+const pages={};for(const n of ['Setup','Order','Review','Indicators','Objects'])pages[n]=el('div','',side);window.kzIndicatorsPanel=pages.Indicators;
+let current;const open=n=>{current=current===n?null:n;side.hidden=!current;for(const k in pages)pages[k].hidden=k!==current;if(current==='Objects')renderObjects()};
 btn('☰ Menu',top,()=>document.querySelector('[data-tab="dashboard"]').click());el('strong','',top).textContent='XAUUSD';
 const tf=$('interval'),frames=[...tf.options].map(o=>btn(o.textContent,top,()=>{tf.value=o.value;tf.dispatchEvent(new Event('change'));mark()}));
 const mark=()=>frames.forEach((b,i)=>b.classList.toggle('on',i===tf.selectedIndex));mark();
 const indicators=btn('Indicators',top,()=>open('Indicators'));
+btn('Objects',top,()=>open('Objects'));
 for(const n of ['Setup','Order','Review']){const b=btn(n,top,()=>open(n));if(n==='Setup')b.classList.add('kz-end')}
 btn('⛶',top,()=>document.fullscreenElement?document.exitFullscreen():ws.requestFullscreen());
 const find=re=>[...sec.querySelectorAll('button')].find(b=>re.test(b.textContent.trim()));
 const controls=[$('loadreplay'),$('playreplay'),find(/^Step/),$('speed'),$('followreplay'),find(/^Buy/),find(/^Sell/),find(/^Close pos/),$('replaystatus'),status];
 controls.forEach(n=>n&&bottom.append(n));
+function renderObjects(){
+  if(!pages.Objects)return;
+  pages.Objects.replaceChildren();
+  const heading=el('h3','',pages.Objects);heading.textContent='Chart objects';
+  const hint=el('p','mut',pages.Objects);hint.textContent='Select an item to focus it on the chart. Hide, rename or remove drawings and indicators here.';
+  const section=(label)=>{const h=el('h4','',pages.Objects);h.textContent=label;h.style.cssText='margin:14px 0 4px;color:#e8b96b';return h};
+  const row=(title,type,actions)=>{const box=el('div','kz-object-row',pages.Objects),name=el('div','kz-object-name',box);name.textContent=title;const kind=el('span','kz-object-type',name);kind.textContent=type;const tools=el('div','kz-object-actions',box);for(const [label,fn] of actions){const b=btn(label,tools,fn);b.title=label+' '+title}};
+  section('Drawings');const drawings=window.kzDrawingObjects?.()||[];
+  if(!drawings.length){const p=el('p','mut',pages.Objects);p.textContent='No drawings on this chart.'}
+  drawings.forEach((d,i)=>{const title=d.text||({hline:'Price level',vertical:'Vertical line',trend:'Trend line',ray:'Ray',zone:'Rectangle',fib:'Fibonacci',position:(d.side||'')+' position',text:'Text',ruler:'Ruler'}[d.kind]||'Drawing');
+    row(title,d.hidden?'Hidden · ':'Visible · '+d.kind,[['Select',()=>{window.kzManageDrawing?.(i,'select')}],[d.hidden?'Show':'Hide',()=>{window.kzManageDrawing?.(i,'visible');renderObjects()}],['Rename',()=>{const value=prompt('Drawing name',d.text||title);if(value!==null){d.text=value;localStorage.setItem('kaizoku-chart-drawings',JSON.stringify(drawings));window.renderChartBoxes?.();renderObjects()}}],['Delete',()=>{if(confirm('Delete this drawing?')){window.kzManageDrawing?.(i,'delete');renderObjects()}}]])});
+  section('Indicators');const indicators=window.kzIndicatorObjects?.()||[];
+  if(!indicators.length){const p=el('p','mut',pages.Objects);p.textContent='No uploaded indicators on this chart.'}
+  indicators.forEach(x=>row(x.name,'Indicator',[ [x.hidden?'Show':'Hide',()=>{window.kzManageIndicator?.(x.index,'visible');renderObjects()}],['Edit',()=>{open('Indicators');window.kzManageIndicator?.(x.index,'edit')}],['Rename',()=>{const value=prompt('Indicator name',x.name);if(value?.trim()){window.kzManageIndicator?.(x.index,'rename',value.trim());renderObjects()}}],['Remove',()=>{if(confirm('Remove this indicator from the chart?')){window.kzManageIndicator?.(x.index,'delete');renderObjects()}}] ]));
+}
 const timeline=el('div','kz-timeline',bottom),timelineRange=el('input','',timeline),timelineTime=el('time','',timeline);
 timelineRange.type='range';timelineRange.min='0';timelineRange.max='0';timelineRange.value='0';timelineRange.disabled=true;timelineRange.title='Seek within candles currently loaded for this replay';
 let replayTimeline=[],draggingTimeline=false;

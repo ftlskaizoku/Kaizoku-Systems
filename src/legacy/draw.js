@@ -17,6 +17,14 @@ const action=(label,fn)=>{const b=document.createElement('button');b.type='butto
 const toEnd=()=>{const a=list();a.splice(a.indexOf(sel),1);a.push(sel)};
 const press=re=>[...document.querySelectorAll('button')].find(b=>re.test(b.textContent))?.click();
 const remove=()=>{if(!sel||sel.lock)return;list().splice(list().indexOf(sel),1);sel=null;save()};
+window.kzDrawingObjects=()=>list();
+window.kzManageDrawing=(index,action,value)=>{const d=list()[index];if(!d)return false;
+  if(action==='select'){sel=d;setTool('select');return true}
+  if(action==='visible'){d.hidden=!d.hidden;if(d.hidden&&sel===d)sel=null}
+  else if(action==='rename')d.text=value;
+  else if(action==='delete'){list().splice(index,1);if(sel===d)sel=null}
+  else return false;
+  save();window.renderChartBoxes?.();return true};
 action('Place order',()=>window.kzOrderFrom(sel));action('Journal',()=>{toEnd();press(/^Journal this/)});action('Pending order',()=>{const d=data(),s=sel,dir=s.side==='Long'?1:-1;
   if(!s.pending&&(position||list().some(x=>x!==s&&x.pending))){simMessage('Close the open trade or cancel the existing pending order first.');return}
   if((s.entry-s.stop)*dir<=0||(s.target-s.entry)*dir<=0){simMessage('Stop and target are on the wrong side of the entry.');status.textContent='Check the stop and target.';return}
@@ -59,7 +67,7 @@ const hit=(d,x,y)=>{
   if(d.kind==='trend'||d.kind==='ray'){const ax=X(d.from),ay=Y(d.p1),dx=X(d.to)-ax,dy=Y(d.p2)-ay,k=Math.max(0,Math.min(d.kind==='ray'?1e4:1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-k*dx,y-ay-k*dy)<6}
   const ys=d.kind==='position'?[Y(d.stop),Y(d.target)]:[Y(d.p1),Y(d.p2)],x1=X(d.from),x2=X(d.to);
   return x>=Math.min(x1,x2)-4&&x<=Math.max(x1,x2)+4&&y>=Math.min(...ys)-4&&y<=Math.max(...ys)+4};
-const at=(x,y)=>{if(sel){const h=handles(sel).find(([,hx,hy])=>Math.hypot(x-hx,y-hy)<8);if(h)return {d:sel,part:h[0]}}const d=[...list()].reverse().find(d=>hit(d,x,y));return d&&{d,part:'body'}};
+const at=(x,y)=>{if(sel&&!sel.hidden){const h=handles(sel).find(([,hx,hy])=>Math.hypot(x-hx,y-hy)<8);if(h)return {d:sel,part:h[0]}}const d=[...list()].reverse().find(d=>!d.hidden&&hit(d,x,y));return d&&{d,part:'body'}};
 const point=e=>{const r=host.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;return {x,y,l:ts.coordinateToLogical(x),p:candles.coordinateToPrice(y)}};
 const setTool=t=>{tool=t;draft=null;cv.style.pointerEvents=t==='select'?'none':'auto';cv.style.cursor=t==='select'?'':'crosshair';
   document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===t)))};
@@ -106,7 +114,7 @@ function paint(){
   let width=1.5,dash=[],alpha=.18;
   const line=(a,b,c,d,color)=>{g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()};
   const box=(x1,y1,x2,y2,color)=>{g.save();g.globalAlpha=alpha;g.fillStyle=color;g.fillRect(x1,y1,x2-x1,y2-y1);g.restore();g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.strokeRect(x1,y1,x2-x1,y2-y1)};
-  for(const d of [...list(),...(draft?[draft]:[])]){
+  for(const d of [...list().filter(x=>!x.hidden),...(draft?[draft]:[])]){
     const x1=X(d.from),x2=X(d.to),c=d.color||'#e8b96b';
     width=d.width||1.5;dash=d.dash==='dashed'?[6,4]:d.dash==='dotted'?[2,3]:[];alpha=d.alpha??.18;g.setLineDash([]);
     if(d.kind==='vertical')line(x1,0,x1,h,c);
