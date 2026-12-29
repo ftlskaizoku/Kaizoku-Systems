@@ -63,7 +63,17 @@ const point=e=>{const r=host.getBoundingClientRect(),x=e.clientX-r.left,y=e.clie
 const setTool=t=>{tool=t;draft=null;cv.style.pointerEvents=t==='select'?'none':'auto';cv.style.cursor=t==='select'?'':'crosshair';
   document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===t)))};
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{if(b.dataset.tool==='erase'){window.kaizokuDrawings=[];sel=null;save();setTool('select')}else setTool(b.dataset.tool)});
-host.addEventListener('pointermove',e=>{if(tool!=='select'||drag)return;const q=point(e),h=data().length&&at(q.x,q.y);cv.style.pointerEvents=h?'auto':'none';cv.style.cursor=h?'move':''},true);
+host.addEventListener('pointerdown',e=>{
+  if(e.button!==0||tool!=='select'||!position||!positionLines?.[1])return;
+  const r=host.getBoundingClientRect(),y=e.clientY-r.top,stopY=Y(position.stop);
+  if(!Number.isFinite(stopY)||Math.abs(y-stopY)>7)return;
+  e.preventDefault();e.stopImmediatePropagation();
+  if(Math.abs(position.stop-position.entry)<1e-8){simMessage('Stop is already at breakeven.');return}
+  const entry=position.entry.toFixed(3);
+  if(!confirm(`Move stop loss to breakeven at ${entry}? This sets the stop to your entry price. If price has already crossed entry, it may close on the next replay bar.`))return;
+  position.stop=position.entry;positionLines[1].applyOptions({price:position.entry,title:'STOP · BE'});
+  simMessage(`Stop moved to breakeven at ${entry}.`);
+},true);host.addEventListener('pointermove',e=>{if(tool!=='select'||drag)return;const q=point(e),h=data().length&&at(q.x,q.y);cv.style.pointerEvents=h?'auto':'none';cv.style.cursor=h?'move':''},true);
 host.addEventListener('pointerdown',e=>{
   if(e.button!==0||menu.contains(e.target)||!data().length)return;const q=point(e);if(q.l===null||q.p===null)return;
   if(tool==='select'){const h=at(q.x,q.y);sel=h?h.d:null;if(h){e.preventDefault();e.stopPropagation();if(!h.d.lock)drag={...h,q,orig:{...h.d}}}return}
