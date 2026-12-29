@@ -36,8 +36,21 @@ const field=(label,type,key,fallback,options)=>{const w=document.createElement('
   if(type==='range'){i.min=0;i.max=1;i.step=.05}i.style.cssText='margin:0;padding:0;width:'+(key==='text'?'110px':type==='range'?'60px':'auto');
   i.oninput=()=>{if(!sel)return;sel[key]=type==='checkbox'?i.checked:key==='width'?Number(i.value):type==='range'?Number(i.value):i.value;save()};
   w.append(label,i);menu.prepend(w);return {w,i,key,type,fallback}};
-for(const [id,label] of [['ray','Ray'],['ruler','Ruler']]){const n=document.createElement('button');n.type='button';n.dataset.tool=id;n.textContent=label;n.setAttribute('aria-pressed','false');bar.insertBefore(n,tb)}
+for(const [id,label] of [['ray','Ray'],['ruler','Ruler'],['parallel','Parallel channel']]){const n=document.createElement('button');n.type='button';n.dataset.tool=id;n.textContent=label;n.setAttribute('aria-pressed','false');bar.insertBefore(n,tb)}
 const controls=[field('Lock','checkbox','lock',false),field('Text','text','text',''),field('','select','dash','solid',['solid','dashed','dotted']),field('Width','select','width',2,[1,2,3,4]),field('Fill','range','alpha',.18),field('Color','color','color','#d6a5ef')];
+const dialog=document.createElement('div');dialog.hidden=true;dialog.style.cssText='position:fixed;inset:0;z-index:120;display:grid;place-items:center;background:#0009;padding:16px';
+const settingsBox=document.createElement('section');settingsBox.style.cssText='width:min(360px,100%);padding:18px;background:#111a27;border:1px solid #34445d;border-radius:12px;box-shadow:0 20px 60px #0009';
+const settingsTitle=document.createElement('h3');settingsTitle.textContent='Drawing settings';settingsTitle.style.margin='0 0 12px';
+const settingsFields=document.createElement('div');settingsFields.style.cssText='display:grid;gap:10px';
+const makeSetting=(label,type,value,opts={})=>{const row=document.createElement('label');row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px;color:#dce6f3;font-size:13px';row.append(document.createTextNode(label));const input=document.createElement(type==='select'?'select':'input');if(type==='select')for(const v of opts.choices)input.add(new Option(v,v));else input.type=type;input.style.cssText='max-width:170px;margin:0';if(type==='checkbox')input.checked=!!value;else input.value=String(value??'');if(opts.min!==undefined)input.min=String(opts.min);if(opts.max!==undefined)input.max=String(opts.max);if(opts.step!==undefined)input.step=String(opts.step);row.append(input);settingsFields.append(row);return input};
+const settingColor=makeSetting('Line color','color','#e8b96b'),settingWidth=makeSetting('Line width','number',2,{min:1,max:4,step:1}),settingDash=makeSetting('Line style','select','solid',{choices:['solid','dashed','dotted']}),settingFill=makeSetting('Fill opacity','number',18,{min:0,max:100,step:1}),settingLocked=makeSetting('Lock drawing','checkbox',false);
+const settingActions=document.createElement('div');settingActions.style.cssText='display:flex;justify-content:flex-end;gap:8px;margin-top:16px';
+const cancelSettings=document.createElement('button');cancelSettings.type='button';cancelSettings.textContent='Cancel';
+const saveSettings=document.createElement('button');saveSettings.type='button';saveSettings.textContent='Save settings';settingActions.append(cancelSettings,saveSettings);
+settingsBox.append(settingsTitle,settingsFields,settingActions);dialog.append(settingsBox);document.body.append(dialog);
+const closeSettings=()=>{dialog.hidden=true};cancelSettings.onclick=closeSettings;dialog.onclick=e=>{if(e.target===dialog)closeSettings()};
+window.kzDrawingSettings=index=>{const d=list()[index];if(!d)return false;sel=d;settingsTitle.textContent=(d.text||d.kind)+' settings';settingColor.value=/^#[\da-f]{6}$/i.test(d.color||'')?d.color:'#e8b96b';settingWidth.value=String(d.width||2);settingDash.value=d.dash||'solid';settingFill.value=String(Math.round((d.alpha??.18)*100));settingLocked.checked=!!d.lock;dialog.hidden=false;return true};
+saveSettings.onclick=()=>{if(!sel)return closeSettings();sel.color=settingColor.value;sel.width=Math.max(1,Math.min(4,Number(settingWidth.value)||2));sel.dash=['solid','dashed','dotted'].includes(settingDash.value)?settingDash.value:'solid';sel.alpha=Math.max(0,Math.min(1,Number(settingFill.value)||0));sel.lock=settingLocked.checked;save();closeSettings()};
 function sync(){const pos=sel?.kind==='position';
   menu.style.display=sel?'flex':'none';if(!sel){shown=null;return}
   for(const b of menu.querySelectorAll('button'))if(b.textContent!=='Delete'){b.hidden=!pos;if(/order$/i.test(b.textContent))b.textContent=sel.pending?'Cancel order':'Pending order'}
@@ -59,17 +72,19 @@ checkBar=async b=>{
         if(long?b.low<=s.stop:b.high+sp>=s.stop)await finish(s.stop,b.time,'Stop');
         return}}}
   await baseCheck(b)};
-const handles=d=>d.kind==='text'?[]:d.kind==='position'?[['entry',X(d.from),Y(d.entry)],['stop',X(d.from),Y(d.stop)],['target',X(d.from),Y(d.target)],['end',X(d.to),Y(d.entry)]]:d.kind==='hline'||d.kind==='vertical'?[]:[['a',X(d.from),Y(d.p1)],['b',X(d.to),Y(d.p2)]];
+const handles=d=>d.kind==='text'?[]:d.kind==='position'?[['entry',X(d.from),Y(d.entry)],['stop',X(d.from),Y(d.stop)],['target',X(d.from),Y(d.target)],['end',X(d.to),Y(d.entry)]]:d.kind==='hline'||d.kind==='vertical'?[]:d.kind==='parallel'?[['a',X(d.from),Y(d.p1)],['b',X(d.to),Y(d.p2)],['offset',X(toT((toL(d.from)+toL(d.to))/2)),Y((d.p1+d.p2)/2+(d.offset||0))]]:[['a',X(d.from),Y(d.p1)],['b',X(d.to),Y(d.p2)]];
+const segmentDistance=(x,y,ax,ay,bx,by)=>{const dx=bx-ax,dy=by-ay,k=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-k*dx,y-ay-k*dy)};
 const hit=(d,x,y)=>{
   if(d.kind==='text')return Math.abs(x-X(d.from)-30)<34&&Math.abs(y-Y(d.p1)+4)<10;
   if(d.kind==='hline')return Math.abs(y-Y(d.p1))<6;
   if(d.kind==='vertical')return Math.abs(x-X(d.from))<6;
   if(d.kind==='trend'||d.kind==='ray'){const ax=X(d.from),ay=Y(d.p1),dx=X(d.to)-ax,dy=Y(d.p2)-ay,k=Math.max(0,Math.min(d.kind==='ray'?1e4:1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-k*dx,y-ay-k*dy)<6}
+  if(d.kind==='parallel'){const ax=X(d.from),bx=X(d.to),ay=Y(d.p1),by=Y(d.p2),o=d.offset||0;return segmentDistance(x,y,ax,ay,bx,by)<7||segmentDistance(x,y,ax,Y(d.p1+o),bx,Y(d.p2+o))<7||segmentDistance(x,y,ax,ay,ax,Y(d.p1+o))<7||segmentDistance(x,y,bx,by,bx,Y(d.p2+o))<7}
   const ys=d.kind==='position'?[Y(d.stop),Y(d.target)]:[Y(d.p1),Y(d.p2)],x1=X(d.from),x2=X(d.to);
   return x>=Math.min(x1,x2)-4&&x<=Math.max(x1,x2)+4&&y>=Math.min(...ys)-4&&y<=Math.max(...ys)+4};
 const at=(x,y)=>{if(sel&&!sel.hidden){const h=handles(sel).find(([,hx,hy])=>Math.hypot(x-hx,y-hy)<8);if(h)return {d:sel,part:h[0]}}const d=[...list()].reverse().find(d=>!d.hidden&&hit(d,x,y));return d&&{d,part:'body'}};
 const point=e=>{const r=host.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;return {x,y,l:ts.coordinateToLogical(x),p:candles.coordinateToPrice(y)}};
-const setTool=t=>{tool=t;draft=null;cv.style.pointerEvents=t==='select'?'none':'auto';cv.style.cursor=t==='select'?'':'crosshair';
+const setTool=t=>{tool=t;draft=null;cv.style.pointerEvents=t==='select'?'none':'auto';cv.style.cursor=t==='select'?'':'crosshair';if(t==='parallel')status.textContent='Parallel channel: click the first point, the second point, then the offset.';
   document.querySelectorAll('[data-tool]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.tool===t)))};
 document.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{if(b.dataset.tool==='erase'){window.kaizokuDrawings=[];sel=null;save();setTool('select')}else setTool(b.dataset.tool)});
 host.addEventListener('pointerdown',e=>{
@@ -91,14 +106,20 @@ host.addEventListener('pointerdown',e=>{
     sel={kind:'position',side:dir>0?'Long':'Short',entry:q.p,stop:q.p-dir*risk,target:q.p+dir*2*risk,from:t,to:toT(q.l+25)};list().push(sel)}
   else if(tool==='text'){sel={kind:'text',from:t,to:t,p1:q.p,p2:q.p,color:'#edf1f8',text:'Text'};list().push(sel)}
   else if(tool==='hline'||tool==='vline'){sel={kind:tool==='vline'?'vertical':'hline',from:t,to:t,p1:q.p,p2:q.p,color};list().push(sel)}
+  else if(tool==='parallel'){
+    if(!draft){draft={kind:'parallel',from:t,to:t,p1:q.p,p2:q.p,offset:0,phase:1,color};return}
+    if(draft.phase===1){draft.to=t;draft.p2=q.p;draft.phase=2;return}
+    const ratio=(q.l-toL(draft.from))/(toL(draft.to)-toL(draft.from)||1);draft.offset=q.p-(draft.p1+(draft.p2-draft.p1)*ratio);delete draft.phase;sel={...draft};list().push(sel)
+  }
   else if(!draft){draft={kind:tool,from:t,to:t,p1:q.p,p2:q.p,color};return}
   else{sel={...draft,to:t,p2:q.p};list().push(sel)}
   save();setTool('select')},true);
 addEventListener('pointermove',e=>{
   const q=point(e);if(q.l===null||q.p===null)return;
-  if(draft){draft.to=toT(q.l);draft.p2=q.p}
+  if(draft){if(draft.kind!=='parallel'||draft.phase===1){draft.to=toT(q.l);draft.p2=q.p}else{const ratio=(q.l-toL(draft.from))/(toL(draft.to)-toL(draft.from)||1);draft.offset=q.p-(draft.p1+(draft.p2-draft.p1)*ratio)}}
   if(!drag)return;const {d,part,orig:o}=drag,dl=q.l-drag.q.l,dp=q.p-drag.q.p;
   if(part==='a'){d.from=toT(q.l);d.p1=q.p}else if(part==='b'){d.to=toT(q.l);d.p2=q.p}
+  else if(part==='offset'){const ratio=(q.l-toL(d.from))/(toL(d.to)-toL(d.from)||1);d.offset=q.p-(d.p1+(d.p2-d.p1)*ratio)}
   else if(part==='end')d.to=toT(q.l);else if(part!=='body')d[part]=q.p;
   else{d.from=toT(toL(o.from)+dl);d.to=toT(toL(o.to)+dl);for(const k of ['p1','p2','entry','stop','target'])if(k in o)d[k]=o[k]+dp}});
 addEventListener('pointerup',()=>{if(drag){drag=null;save()}});
@@ -120,6 +141,7 @@ function paint(){
     if(d.kind==='vertical')line(x1,0,x1,h,c);
     else if(d.kind==='hline'){line(0,Y(d.p1),w,Y(d.p1),c);g.fillStyle=c;g.fillText(d.p1.toFixed(2),w-52,Y(d.p1)-4)}
     else if(d.kind==='trend')line(x1,Y(d.p1),x2,Y(d.p2),c);
+    else if(d.kind==='parallel'){const off=d.offset||0;line(x1,Y(d.p1),x2,Y(d.p2),c);line(x1,Y(d.p1+off),x2,Y(d.p2+off),c);line(x1,Y(d.p1),x1,Y(d.p1+off),c);line(x2,Y(d.p2),x2,Y(d.p2+off),c)}
     else if(d.kind==='ray'){const y1=Y(d.p1),dx=x2-x1,y2=Y(d.p2),k=dx?Math.max(1,(dx>0?w-x1:-x1)/dx):1;line(x1,y1,x1+dx*k,y1+(y2-y1)*k,c)}
     else if(d.kind==='ruler'){const diff=d.p2-d.p1;box(x1,Y(d.p1),x2,Y(d.p2),c);line(x1,Y(d.p1),x2,Y(d.p2),c);g.fillStyle='#edf1f8';g.fillText(`${diff>=0?'+':''}${diff.toFixed(2)} (${(diff/d.p1*100).toFixed(2)}%)  ${Math.round(toL(d.to)-toL(d.from))} bars`,Math.min(x1,x2)+4,Math.min(Y(d.p1),Y(d.p2))-5)}
     else if(d.kind==='zone')box(x1,Y(d.p1),x2,Y(d.p2),c);
