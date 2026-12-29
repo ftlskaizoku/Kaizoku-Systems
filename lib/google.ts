@@ -1,5 +1,5 @@
 import { createHash, createPublicKey, randomBytes, verify, type JsonWebKey } from 'node:crypto';
-import { equal, googleAllowedEmail, googleConfigured } from './auth';
+import { equal, friendEmails, googleAllowedEmail, googleConfigured } from './auth';
 import { query } from './db.mjs';
 export const FLOW_COOKIE='kaizoku_google_flow';
 export const FLOW_PATH='/api/auth/google';
@@ -52,6 +52,12 @@ export async function verifyGoogleToken(token:string,nonce:string,clientId:strin
   return {sub:c.sub,email:c.email.trim().toLowerCase()};
 }
 export async function bindOwner(identity:{sub:string,email:string}){
+  if(friendEmails().includes(identity.email)&&identity.email!==googleAllowedEmail()){
+    const key='friend:'+identity.email;
+    await query('INSERT INTO google_accounts(owner,subject,email,created) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING',[key,identity.sub,identity.email,new Date().toISOString()]);
+    const [row]=await query('SELECT subject FROM google_accounts WHERE owner=$1',[key]);
+    return row?.subject===identity.sub;
+  }
   if(!equal(identity.email,googleAllowedEmail()))return false;
   await query('INSERT INTO google_accounts(owner,subject,email,created) VALUES($1,$2,$3,$4) ON CONFLICT(owner) DO NOTHING',
     ['owner',identity.sub,identity.email,new Date().toISOString()]);

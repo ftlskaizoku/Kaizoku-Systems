@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { isAuthenticated, sameOrigin } from '@/lib/auth';
+import { isAuthenticated, sameOrigin, scope } from '@/lib/auth';
 import { query } from '@/lib/db.mjs';
 import { importDay } from '@/lib/history';
 import { s3Configured } from '@/lib/dukascopy-s3';
@@ -21,23 +21,28 @@ function trade(row:Record<string,unknown>){
   if(t.image&&(!/^data:image\/(png|jpeg|webp);base64,/.test(t.image)||t.image.length>3000000))throw Error('Image must be PNG, JPEG or WebP under 2 MB');
   return t;
 }
-async function saveTrade(row:Record<string,unknown>){
+// Friends' rows are stored under their own prefix, so no ID from the browser can reach another person's data
+const own=(s:string,n:number)=>({sql:'id '+(s?'LIKE':'NOT LIKE')+' $'+n,value:(s||'u:')+'%'});
+function key(s:string,id:string){if(id.startsWith('u:'))throw Error('Invalid ID');return s+id}
+async function saveTrade(row:Record<string,unknown>,s:string){
   const t=trade(row),id=typeof row.id==='string'?row.id:randomUUID();
   if(!id||id.length>80)throw Error('Invalid trade ID');
-  await query('INSERT INTO trades(id,data) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET data=excluded.data',[id,JSON.stringify(t)]);
+  await query('INSERT INTO trades(id,data) VALUES($1,$2) ON CONFLICT(id) DO UPDATE SET data=excluded.data',[key(s,id),JSON.stringify(t)]);
   return id;
 }
 export async function GET(req:NextRequest,ctx:{params:Promise<{path:string[]}>}){
   if(!await isAuthenticated())return json({error:'Sign in required'},401);
   const route=(await ctx.params).path.join('/'),p=req.nextUrl.searchParams;
   try{
+    const s=await scope();
     if(route==='indicator')return new Response(await readFile(path.join(process.cwd(),'src/legacy/dr_idr_fxreplay.pine'),'utf8'),{headers:{'Content-Type':'text/plain; charset=utf-8'}});
     if(route==='system'){
       const kind=p.get('kind');if(kind&&!kinds.includes(kind))return json({error:'Invalid kind'},400);
-      const rows=await query('SELECT kind,id,updated,data FROM workspace_records'+(kind?' WHERE kind=$1':'')+' ORDER BY updated DESC',kind?[kind]:[]);
-      return json(rows.map(r=>({...r,data:JSON.parse(r.data)})));
+      const mine=own(s,kind?2:1);
+      const rows=await query('SELECT kind,id,updated,data FROM workspace_records WHERE '+(kind?'kind=$1 AND ':'')+mine.sql+' ORDER BY updated DESC',kind?[kind,mine.value]:[mine.value]);
+      return json(rows.map(r=>({...r,id:r.id.slice(s.length),data:JSON.parse(r.data)})));
     }
-    if(route==='trades')return json((await query('SELECT id,data FROM trades')).map(r=>({...JSON.parse(r.data),id:r.id})));
+    if(route==='trades')return json((await query('SELECT id,data FROM trades WHERE '+own(s,1).sql,[own(s,1).value])).map(r=>({...JSON.parse(r.data),id:r.id.slice(s.length)})));
     if(route==='history/source-status')return json({s3Configured:s3Configured()});
     if(route==='history/free-year'){
       try{
@@ -67,7 +72,7 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{path:string[]}>})
         last:stats.last===null?null:Number(stats.last),failed_days:errors.length,empty_days:days.filter(r=>r.status==='empty').length,error_dates:errors.slice(0,20).map(r=>r.day)});
     }
     if(route==='backup'){
-      const iterator=exportWorkspace(),encoder=new TextEncoder();
+      const iterator=exportWorkspace(s),encoder=new TextEncoder();
       const stream=new ReadableStream({async pull(controller){
         try{const next=await iterator.next();if(next.done)controller.close();else controller.enqueue(encoder.encode(JSON.stringify(next.value)+'\n'))}
         catch(e){controller.error(e)}
@@ -82,23 +87,24 @@ export async function POST(req:NextRequest,ctx:{params:Promise<{path:string[]}>}
   if(Number(req.headers.get('content-length')||0)>4000000)return json({error:'Request too large'},413);
   const route=(await ctx.params).path.join('/');
   try{
-    const data=await req.json();
+    const data=await req.json(),s=await scope();
+    if(s&&route.startsWith('history/import'))return json({error:'Only the owner can add candle data'},403);
     if(route==='system/save'){
       if(!kinds.includes(data.kind)||!data.data||typeof data.data!=='object'||Array.isArray(data.data))throw Error('Invalid record');
       const id=String(data.id||randomUUID()),updated=new Date().toISOString(),payload=JSON.stringify(data.data);
       if(id.length>100||payload.length>3500000)throw Error('Record too large');
-      await query('INSERT INTO workspace_records(kind,id,updated,data) VALUES($1,$2,$3,$4) ON CONFLICT(kind,id) DO UPDATE SET updated=excluded.updated,data=excluded.data',[data.kind,id,updated,payload]);
+      await query('INSERT INTO workspace_records(kind,id,updated,data) VALUES($1,$2,$3,$4) ON CONFLICT(kind,id) DO UPDATE SET updated=excluded.updated,data=excluded.data',[data.kind,key(s,id),updated,payload]);
       return json({kind:data.kind,id,updated,data:data.data});
     }
     if(route==='system/delete'){
       if(!kinds.includes(data.kind))throw Error('Invalid kind');
-      await query('DELETE FROM workspace_records WHERE kind=$1 AND id=$2',[data.kind,String(data.id)]);return json({ok:true});
+      await query('DELETE FROM workspace_records WHERE kind=$1 AND id=$2',[data.kind,key(s,String(data.id))]);return json({ok:true});
     }
-    if(route==='save')return json({id:await saveTrade(data)});
-    if(route==='delete'){await query('DELETE FROM trades WHERE id=$1',[String(data.id)]);return json({ok:true})}
+    if(route==='save')return json({id:await saveTrade(data,s)});
+    if(route==='delete'){await query('DELETE FROM trades WHERE id=$1',[key(s,String(data.id))]);return json({ok:true})}
     if(route==='import'){
       if(!Array.isArray(data))throw Error('Expected a list');
-      for(const row of data)await saveTrade(row);return json({count:data.length});
+      for(const row of data)await saveTrade(row,s);return json({count:data.length});
     }
     if(route==='history/import-day'){
       const source=String(data.source||'public');

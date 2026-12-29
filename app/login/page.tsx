@@ -27,8 +27,8 @@ export default async function Login({searchParams}:{searchParams:Promise<{error?
         <path fill="#34A853" d="M24 44c5.6 0 10.3-1.9 13.7-5.1l-6.7-5.2a12.4 12.4 0 0 1-18.4-6.5H5.7v5.4A20 20 0 0 0 24 44z"/>
         <path fill="#FBBC05" d="M12.6 27.2a12 12 0 0 1 0-7.4v-5.4H5.7a20 20 0 0 0 0 18.2z"/>
         <path fill="#EA4335" d="M24 11.5c3 0 5.7 1 7.8 3.1l5.8-5.8A19.7 19.7 0 0 0 24 3.5 20 20 0 0 0 5.7 14.4l6.9 5.4A12 12 0 0 1 24 11.5z"/>
-      </svg> Continue with Google
-    </a><p className="mut google-note">Your first sign-in registers the authorized owner account.</p></>}
+    </svg> Continue with Google
+    </a><p className="mut google-note">Google access is limited to the owner and invited accounts.</p></>}
     {!google&&<><button className="google-button" disabled>Continue with Google</button>
       <p className="mut google-note">Google sign-in is awaiting OAuth configuration.</p></>}
     {google&&password&&<div className="login-divider"><span>or use password</span></div>}

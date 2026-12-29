@@ -1,16 +1,17 @@
 import { query } from './db.mjs';
-export async function* exportWorkspace(){
+export async function* exportWorkspace(s=''){
+  const match=(s?'LIKE':'NOT LIKE'),value=(s||'u:')+'%';
   let kind='',id='';
   while(true){
-    const rows=await query('SELECT kind,id,updated,data FROM workspace_records WHERE kind>$1 OR (kind=$1 AND id>$2) ORDER BY kind,id LIMIT 100',[kind,id]);
+    const rows=await query('SELECT kind,id,updated,data FROM workspace_records WHERE (kind>$1 OR (kind=$1 AND id>$2)) AND id '+match+' $3 ORDER BY kind,id LIMIT 100',[kind,id,value]);
     if(!rows.length)break;
-    for(const r of rows){yield {type:'record',data:{...r,data:JSON.parse(r.data)}};kind=r.kind;id=r.id}
+    for(const r of rows){yield {type:'record',data:{...r,id:r.id.slice(s.length),data:JSON.parse(r.data)}};kind=r.kind;id=r.id}
   }
   id='';
   while(true){
-    const rows=await query('SELECT id,data FROM trades WHERE id>$1 ORDER BY id LIMIT 20',[id]);
+    const rows=await query('SELECT id,data FROM trades WHERE id>$1 AND id '+match+' $2 ORDER BY id LIMIT 20',[id,value]);
     if(!rows.length)break;
-    for(const r of rows){yield {type:'trade',data:{...JSON.parse(r.data),id:r.id}};id=r.id}
+    for(const r of rows){yield {type:'trade',data:{...JSON.parse(r.data),id:r.id.slice(s.length)}};id=r.id}
   }
   let time=-1;
   while(true){

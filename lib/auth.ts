@@ -11,6 +11,8 @@ export function googleConfigured(){
   return sessionConfigured()&&!!process.env.GOOGLE_CLIENT_ID&&!!process.env.GOOGLE_CLIENT_SECRET&&
     !!process.env.GOOGLE_REDIRECT_URI&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(googleAllowedEmail());
 }
+export function friendEmails(){return (process.env.FRIEND_EMAILS||'').toLowerCase().split(',').map(e=>e.trim()).filter(Boolean)}
+export function emailAllowed(email:unknown){return typeof email==='string'&&(email===googleAllowedEmail()||friendEmails().includes(email))}
 function sign(value:string){return createHmac('sha256',secret()).update(value).digest('base64url')}
 export function equal(a:string,b:string){
   const x=createHash('sha256').update(a).digest(),y=createHash('sha256').update(b).digest();
@@ -48,7 +50,7 @@ function valid(token:string|undefined){
     try{
       const data=JSON.parse(Buffer.from(body,'base64url').toString('utf8'));
       return data.provider==='google'&&typeof data.sub==='string'&&!!data.sub&&
-        data.email===googleAllowedEmail()&&Number(data.exp)>Date.now()/1000;
+        emailAllowed(data.email)&&Number(data.exp)>Date.now()/1000;
     }catch{return false}
   }
   if(!authConfigured())return false;
@@ -57,6 +59,14 @@ function valid(token:string|undefined){
     typeof signature==='string'&&equal(signature,sign(expiry));
 }
 export async function isAuthenticated(){return valid((await cookies()).get(COOKIE)?.value)}
+// Data namespace of the signed-in person: '' for the owner, a private ID prefix for each friend
+export async function scope(){
+  const token=(await cookies()).get(COOKIE)?.value;
+  if(!valid(token))throw Error('Sign in required');
+  if(!token!.startsWith('v2.'))return '';
+  const {email,sub}=JSON.parse(Buffer.from(token!.split('.')[1],'base64url').toString('utf8'));
+  return email===googleAllowedEmail()?'':'u:'+createHash('sha256').update(sub).digest('hex').slice(0,24)+':';
+}
 export function sameOrigin(req:NextRequest){
   const origin=req.headers.get('origin');
   if(!origin)return false;

@@ -35,6 +35,12 @@ Kaizoku Systems is distributed under the GNU Affero General Public License v3.0 
 
 The browser loads the authenticated workspace and requests candles from Next.js API routes. Those routes read and write PostgreSQL in production. Historical downloads are saved in the database, and the replay reveals candles as you advance. Strategy reviews and journal entries are stored separately from the market data.
 
+### Inviting friends
+
+Google sign-in is restricted to `GOOGLE_ALLOWED_EMAIL` and the optional comma-separated `FRIEND_EMAILS` allowlist. Add invited addresses as Vercel server-side environment variables and redeploy. Each Google identity gets a private namespace for trades, journal records, settings and backups. Friends can use the shared candle history, but only the owner can import candle data. Password sign-in remains the owner's workspace. Existing owner records and candle history are kept in place.
+
+To check isolation, start the app with `SESSION_SECRET`, `GOOGLE_ALLOWED_EMAIL` and at least two test addresses in `FRIEND_EMAILS`, then run `npm run test:isolation` against that development server. It creates uniquely named temporary records and removes them afterward. Do not point this check at production.
+
 The supplied interactive preview is [available here](https://kaizoku-systems-krin.vercel.app). The visual direction uses a deep navy workspace, warm gold highlights, compact trading panels, and responsive layouts. The analytics screen uses inline SVG charts and derives its figures from your saved journal trades.
 
 ## Getting started
