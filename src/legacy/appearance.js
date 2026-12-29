@@ -23,7 +23,7 @@ function renderChartBoxes(){
   const boxes=[];
   for(const b of rangeBoxes){
     const a=rangeAppearance(b.name,b.kind);
-    if(a.box)boxes.push({...b,color:a.color,opacity:a.opacity,title:b.name+(b.kind==='IDR'?' IDR':''),width:a.width});
+    if(a.enabled&&a.box)boxes.push({...b,color:a.color,opacity:a.opacity,title:b.name+(b.kind==='IDR'?' IDR':''),width:a.width});
   }
   boxes.push(...customZones);
   for(const b of boxes){
