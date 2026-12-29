@@ -12,6 +12,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .kz-ws .chart-tools button::before{content:'';width:19px;height:19px;background:currentColor;mask:var(--i) center/contain no-repeat}
 .kz-ws #goldchart{height:100%;min-height:0;min-width:0;border:0;border-radius:0;position:relative}
 .kz-side{box-sizing:border-box;width:clamp(300px,28vw,380px);max-width:calc(100vw - 56px);min-width:0;overflow:auto;padding:10px;border-left:1px solid var(--line);min-height:0}
+.kz-side[hidden]{display:none!important}.kz-side>div{min-width:0}.kz-side .fields{grid-template-columns:minmax(0,1fr)}.kz-side label{min-width:0}
 .kz-nav{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:2px;opacity:.7}</style>`);
 const el=(tag,cls,parent)=>{const n=document.createElement(tag);n.className=cls||'';parent?.append(n);return n};
 const btn=(label,parent,fn)=>{const b=el('button','',parent);b.type='button';b.textContent=label;b.onclick=fn;return b};
@@ -26,12 +27,15 @@ const indicators=btn('Indicators',top,()=>open('Indicators'));
 for(const n of ['Setup','Order','Review']){const b=btn(n,top,()=>open(n));if(n==='Setup')b.classList.add('kz-end')}
 btn('⛶',top,()=>document.fullscreenElement?document.exitFullscreen():ws.requestFullscreen());
 const find=re=>[...sec.querySelectorAll('button')].find(b=>re.test(b.textContent.trim()));
-const controls=[$('playreplay'),find(/^Step/),$('speed'),$('followreplay'),find(/^Buy/),find(/^Sell/),find(/^Close pos/),$('replaystatus'),status];
+const controls=[$('loadreplay'),$('playreplay'),find(/^Step/),$('speed'),$('followreplay'),find(/^Buy/),find(/^Sell/),find(/^Close pos/),$('replaystatus'),status];
 controls.forEach(n=>n&&bottom.append(n));
 const coach=$('coachstrategy')?.closest('.coachpanel,aside,article'),sim=$('simstop')?.closest('article');
 if(coach&&coach!==card)pages.Review.append(coach);
 if(sim&&sim!==card&&sim!==coach)pages.Order.append(sim);
-pages.Setup.append(...sec.children);sec.append(ws);
+const setupTitle=el('h3','',pages.Setup);setupTitle.textContent='Replay setup';
+const setupNote=el('p','mut',pages.Setup);setupNote.textContent='Choose the saved candle resolution and UTC start time, then press Start backtesting below.';
+for(const n of [$('dataframe')?.closest('label'),sec.querySelector('.replay-fields'),$('replaycoverage')])if(n)pages.Setup.append(n);
+for(const n of [...sec.children])if(n!==ws)n.remove();sec.append(ws);
 open(candles.data().length?null:'Setup');if(!candles.data().length){side.hidden=false}
 window.kzIcon=b=>{const icons={Ray:'M4 19L20 5M14 5h6v6',Ruler:'M3 15L15 3l6 6L9 21zM7 11l3 3m1-7l3 3',Text:'M5 6h14M12 6v13',Pointer:'M5 3l14 8-6 2-3 6z',Level:'M3 12h18',Vertical:'M12 3v18','Trend line':'M4 19L20 5',Rectangle:'M4 6h16v12H4z','Fib retracement':'M3 5h18M3 10h18M3 14h18M3 19h18','Long position':'M4 4h16v16H4zM4 14h16M12 11V7m-3 2l3-3 3 3','Short position':'M4 4h16v16H4zM4 10h16M12 13v4m-3-2l3 3 3-3','Clear drawings':'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13','Undo drawing':'M9 7L4 12l5 5M4 12h10a6 6 0 016 6'};
 b.style.setProperty('--i',`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'><path d='${icons[b.textContent]||''}'/></svg>`)}")`);b.title=b.textContent};
