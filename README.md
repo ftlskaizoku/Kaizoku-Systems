@@ -7,20 +7,26 @@ Kaizoku Systems is a private workspace for manually backtesting XAUUSD (gold), r
 - Download or import XAUUSD candles, choose a replay start, and step through price action at your own pace.
 - Review Asia, DR and IDR ranges, mark levels, and record your own structure, zone, rejection and ZMB observations. The chart starts with fewer range lines; additional lines remain available in Chart indicators.
 - Draw horizontal levels, trend lines and zones on the local replay chart. These drawings are saved in that browser.
+- Use the chart-side drawing toolbar, navigation controls, and Pine Script v5/v6 upload or paste. Pine scripts run in a browser worker against up to 1,500 visible candles and are saved in that browser; the current renderer supports price-chart plots, lines, boxes and labels.
 - Plan stops and targets, simulate positions during replay, and record entry, stop, target and exit with the trade.
 - Explore win rate, net R, expectancy, drawdown, weekday, month, UTC entry-time, confluence and 10:00 New York open results.
 - Read local rule-based pattern summaries from your journal. They use saved records in the browser and do not require a paid AI API key.
 - Save replay sessions, chart settings, strategy versions and workspace backups.
 - Sign in with Google or an optional password to access the private workspace.
 
-The trader makes the setup and entry decisions. The strategy review provides prompts and candle observations. It does not place live orders or automatically validate the ZMB formula. The local chart supports JavaScript indicators. Pine indicators run in TradingView, where you can also use Bar Replay and record results in Kaizoku.
+The trader makes the setup and entry decisions. The strategy review provides prompts and candle observations. It does not place live orders or automatically validate the ZMB formula. The Pine renderer is an overlay on the price chart; separate panes, tables, fills and shape markers are not yet supported. PineTS compatibility is partial, so scripts that use unsupported Pine features may need changes.
+
+## License
+
+Kaizoku Systems is distributed under the GNU Affero General Public License v3.0 (AGPL-3.0). This free license applies to the complete app source. Pine execution uses PineTS by LuxAlgo under AGPL-3.0; its license is available in the app under Chart indicators → Pine scripts and at [`public/licenses/PINETS-LICENSE.txt`](public/licenses/PINETS-LICENSE.txt). See the [PineTS source and documentation](https://github.com/LuxAlgo/PineTS). PineTS is not affiliated with or endorsed by TradingView.
 
 ## How it was built
 
 | Component | Technology | Role |
 | --- | --- | --- |
 | Web application | Next.js 16, React, TypeScript | Pages, sign-in, server routes and deployment |
-| Chart | TradingView Lightweight Charts | Local candlesticks and chart levels |
+| Chart | TradingView Lightweight Charts | Local candlesticks, drawing tools and navigation |
+| Pine runtime | PineTS by LuxAlgo, in a Web Worker | Runs supported Pine v5/v6 scripts against local replay candles |
 | Workspace interface | HTML, CSS, browser JavaScript | Replay controls, checklists, journal and analytics |
 | Storage | PostgreSQL on Neon | Production candles, trades, settings and saved sessions |
 | Local development | SQLite | Optional database when no development `DATABASE_URL` is set |
@@ -111,7 +117,7 @@ Matching IDs and candle timestamps are updated. Back up the target first. The Wo
 
 Postgres stores candles, download status, journal entries and screenshots, strategy reviews, layouts, settings, sessions and test runs. Screenshots are stored in the trade data for this personal workspace. New uploads are limited to 2 MB. For larger collections, move images to private object storage.
 
-Historical downloads run one day at a time while the browser remains open. Provider availability and terms apply. Cached days are skipped. The app does not execute Pine locally. Edit `src/legacy/custom-indicators.js` for local JavaScript indicators. Indicator scripts and strategy logic are served only after sign-in.
+Historical downloads run one day at a time while the browser remains open. Provider availability and terms apply. Cached days are skipped. Pine scripts, their outputs, and uploaded JavaScript indicators are kept in the current browser. Indicator scripts and strategy logic are served only after sign-in.
 
 ### Free closed-year XAUUSD M5 downloads
 
