@@ -104,7 +104,7 @@ function paint(){
     else if(d.kind==='fib')for(const k of [0,.236,.382,.5,.618,.786,1]){const v=d.p2+(d.p1-d.p2)*k;line(x1,Y(v),x2,Y(v),c);g.fillStyle=c;g.fillText(k+'  '+v.toFixed(2),Math.min(x1,x2),Y(v)-3)}
     else if(d.kind==='position'){box(x1,Y(d.entry),x2,Y(d.stop),'#ef8495');box(x1,Y(d.entry),x2,Y(d.target),'#58d4b8');g.fillStyle='#edf1f8';
       const rr=Math.abs((d.target-d.entry)/(d.entry-d.stop)).toFixed(2);
-      g.fillText(`${d.side}  Entry ${d.entry.toFixed(2)}  SL ${d.stop.toFixed(2)}  TP ${d.target.toFixed(2)}  R:R ${rr}${d.pending?'  · PENDING':''}`,Math.min(x1,x2)+4,Y(d.entry)-5)}
+      g.fillText(`${d.side}  Entry ${d.entry.toFixed(2)}  SL ${d.stop.toFixed(2)}  TP ${d.target.toFixed(2)}  R:R ${rr}${window.kzMoney?.(d)??''}${d.pending?'  · PENDING':''}`,Math.min(x1,x2)+4,Y(d.entry)-5)}
     if(d.text){g.fillStyle=c;g.font='12px sans-serif';g.fillText(d.text,d.kind==='hline'?8:d.kind==='text'?x1:Math.min(x1,x2)+4,Y(d.p1??d.entry)-(d.kind==='text'?0:6));g.font='11px sans-serif'}
   }
   g.setLineDash([]);

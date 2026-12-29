@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 const from=new URL('./files/',import.meta.url);
 const route='app/legacy/[file]/route.ts',boot='app/WorkspaceBootstrap.tsx';
-for(const [f,names] of [[boot,['chart-pro.js','pine.js','draw.js']],[route,['chart-pro.js','pine.js','pine-worker.js','pinets.min.browser.js','draw.js']]]){
+for(const [f,names] of [[boot,['chart-pro.js','pine.js','draw.js','fx-layout.js']],[route,['chart-pro.js','pine.js','pine-worker.js','pinets.min.browser.js','draw.js','fx-layout.js']]]){
   let s=fs.readFileSync(f,'utf8');
   const add=names.filter(n=>!s.includes(`'${n}'`));
   if(!add.length)continue;

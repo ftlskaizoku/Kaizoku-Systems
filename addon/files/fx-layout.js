@@ -1,0 +1,45 @@
+(()=>{
+const host=$('goldchart'),bottom=document.querySelector('.kz-bottom'),ws=document.querySelector('.kz-ws');
+document.head.insertAdjacentHTML('beforeend',`<style>.kz-ws,.kz-top,.kz-bottom,.kz-side,.kz-ws .chart-tools{background:#000!important;border-color:#262626!important}.kz-ws button,.kz-ws select{background:#0d0d0d;border-color:#262626;color:#d1d4dc}</style>`);
+chart.applyOptions({layout:{background:{type:'solid',color:'#000000'}},grid:{vertLines:{color:'#141414'},horzLines:{color:'#141414'}}});
+candles.applyOptions({upColor:'#80dede',wickUpColor:'#80dede',downColor:'#ffffff',wickDownColor:'#ffffff',borderVisible:false});
+const add=(tag,text,fn)=>{const n=document.createElement(tag);n.textContent=text;if(tag==='button'){n.type='button';n.onclick=fn}bottom.append(n);return n};
+const back=add('button','Step back',async()=>{
+  pause();if(busy||cursor===null)return;
+  if(position){$('replaystatus').textContent='Close the position before stepping back.';return}
+  const span=Number($('interval').value)*60,bucket=Math.floor(cursor/span);
+  if(minuteBars.length<2)return;
+  while(minuteBars.length>1&&Math.floor(minuteBars.at(-1).time/span)===bucket)futureBars.unshift(minuteBars.pop());
+  cursor=minuteBars.at(-1).time;lastOverlayBucket=null;draw(true)});
+bottom.insertBefore(back,$('playreplay'));
+for(const [label,days] of [['1D',1],['5D',5],['All',0]])add('button',label,()=>{
+  const d=candles.data();if(!d.length)return;setFollowReplay(false);
+  if(!days)return chart.timeScale().fitContent();
+  const to=d.at(-1).time,first=d.find(b=>b.time>to-days*86400);
+  chart.timeScale().setVisibleRange({from:first?.time??d[0].time,to})});
+let mode=0;
+const scale=[['%',2],['log',1]].map(([label,m])=>add('button',label,()=>{mode=mode===m?0:m;chart.priceScale('right').applyOptions({mode,autoScale:true});scale.forEach(([b,v])=>b.classList.toggle('on',v===mode))})).map((b,i)=>[b,[2,1][i]]);
+add('button','auto',()=>chart.priceScale('right').applyOptions({autoScale:true}));
+let acct={start:100000,risk:1};try{acct={...acct,...JSON.parse(localStorage.getItem('kaizoku-account'))}}catch{}
+const balance=()=>acct.start*(1+trades.reduce((s,t)=>s+(Number(t.result)||0),0)*acct.risk/100);
+const riskCash=()=>balance()*acct.risk/100,cash=n=>(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-US',{maximumFractionDigits:2});
+window.kzMoney=d=>{const r=riskCash(),dist=Math.abs(d.entry-d.stop);return dist?`  Risk ${cash(r)}  Target ${cash(r*Math.abs(d.target-d.entry)/dist)}  Qty ${(r/(dist*100)).toFixed(2)} lots`:''};
+const money=add('button','',()=>{
+  if(box.hidden){a.value=acct.start;b.value=acct.risk}box.hidden=!box.hidden});
+const box=add('span','');box.hidden=true;
+const num=label=>{const i=document.createElement('input');i.type='number';i.min=0;i.step='any';i.title=label;i.style.cssText='width:90px;margin:0 4px';box.append(label,i);return i};
+const a=num('Start $'),b=num('Risk %');
+for(const i of [a,b])i.onchange=()=>{if(a.value>0&&b.value>0){acct={start:Number(a.value),risk:Number(b.value)};try{localStorage.setItem('kaizoku-account',JSON.stringify(acct))}catch{}}};
+const read=document.createElement('div');read.style.cssText='position:absolute;right:58px;top:6px;z-index:5;font-size:11px;pointer-events:none;color:#d1d4dc;max-width:calc(100% - 110px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right';host.append(read);
+let hover=null;chart.subscribeCrosshairMove(p=>{hover=p.time??null});
+setInterval(()=>{
+  const d=candles.data();let text=balance?cash(balance()):'';
+  if(position&&minuteBars.length){const px=minuteBars.at(-1).close+(position.side==='Short'?position.spread:0);
+    text+='  ·  Open P&L '+cash((px-position.entry)*(position.side==='Long'?1:-1)/position.risk*riskCash())}
+  money.textContent=text;
+  let i=hover===null?d.length-1:d.findIndex(x=>x.time===hover);if(i<0)i=d.length-1;
+  const c=d[i];if(!c){read.textContent='';return}
+  const prev=d[i-1]?.close??c.open,ch=c.close-prev;
+  read.textContent=`XAUUSD · ${$('interval').selectedOptions[0].textContent}  O ${c.open.toFixed(3)}  H ${c.high.toFixed(3)}  L ${c.low.toFixed(3)}  C ${c.close.toFixed(3)}  ${ch>=0?'+':''}${ch.toFixed(3)} (${(ch/prev*100).toFixed(2)}%)`;
+},300);
+})();
