@@ -27,12 +27,13 @@ const field=(label,type,key,fallback,options)=>{const w=document.createElement('
   if(type==='range'){i.min=0;i.max=1;i.step=.05}i.style.cssText='margin:0;padding:0;width:'+(key==='text'?'110px':type==='range'?'60px':'auto');
   i.oninput=()=>{if(!sel)return;sel[key]=type==='checkbox'?i.checked:key==='width'?Number(i.value):type==='range'?Number(i.value):i.value;save()};
   w.append(label,i);menu.prepend(w);return {w,i,key,type,fallback}};
+for(const [id,label] of [['ray','Ray'],['ruler','Ruler']]){const n=document.createElement('button');n.type='button';n.dataset.tool=id;n.textContent=label;n.setAttribute('aria-pressed','false');bar.insertBefore(n,tb)}
 const controls=[field('Lock','checkbox','lock',false),field('Text','text','text',''),field('','select','dash','solid',['solid','dashed','dotted']),field('Width','select','width',2,[1,2,3,4]),field('Fill','range','alpha',.18),field('Color','color','color','#d6a5ef')];
 function sync(){const pos=sel?.kind==='position';
   menu.style.display=sel?'flex':'none';if(!sel){shown=null;return}
   for(const b of menu.querySelectorAll('button'))if(b.textContent!=='Delete'){b.hidden=!pos;if(/order$/i.test(b.textContent))b.textContent=sel.pending?'Cancel order':'Pending order'}
   if(shown===sel)return;shown=sel;
-  for(const c of controls){const v=sel[c.key]??c.fallback;c.w.style.display=(pos&&c.key!=='lock')||(c.key==='alpha'&&sel.kind!=='zone')?'none':'flex';if(c.type==='checkbox')c.i.checked=v;else c.i.value=v}}
+  for(const c of controls){const v=sel[c.key]??c.fallback;c.w.style.display=(pos&&c.key!=='lock')||(c.key==='alpha'&&!['zone','ruler'].includes(sel.kind))?'none':'flex';if(c.type==='checkbox')c.i.checked=v;else c.i.value=v}}
 const baseCheck=checkBar;
 checkBar=async b=>{
   if(!position){const s=list().find(d=>d.pending&&b.time>d.armed);
@@ -54,7 +55,7 @@ const hit=(d,x,y)=>{
   if(d.kind==='text')return Math.abs(x-X(d.from)-30)<34&&Math.abs(y-Y(d.p1)+4)<10;
   if(d.kind==='hline')return Math.abs(y-Y(d.p1))<6;
   if(d.kind==='vertical')return Math.abs(x-X(d.from))<6;
-  if(d.kind==='trend'){const ax=X(d.from),ay=Y(d.p1),dx=X(d.to)-ax,dy=Y(d.p2)-ay,k=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-k*dx,y-ay-k*dy)<6}
+  if(d.kind==='trend'||d.kind==='ray'){const ax=X(d.from),ay=Y(d.p1),dx=X(d.to)-ax,dy=Y(d.p2)-ay,k=Math.max(0,Math.min(d.kind==='ray'?1e4:1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-k*dx,y-ay-k*dy)<6}
   const ys=d.kind==='position'?[Y(d.stop),Y(d.target)]:[Y(d.p1),Y(d.p2)],x1=X(d.from),x2=X(d.to);
   return x>=Math.min(x1,x2)-4&&x<=Math.max(x1,x2)+4&&y>=Math.min(...ys)-4&&y<=Math.max(...ys)+4};
 const at=(x,y)=>{if(sel){const h=handles(sel).find(([,hx,hy])=>Math.hypot(x-hx,y-hy)<8);if(h)return {d:sel,part:h[0]}}const d=[...list()].reverse().find(d=>hit(d,x,y));return d&&{d,part:'body'}};
@@ -100,6 +101,8 @@ function paint(){
     if(d.kind==='vertical')line(x1,0,x1,h,c);
     else if(d.kind==='hline'){line(0,Y(d.p1),w,Y(d.p1),c);g.fillStyle=c;g.fillText(d.p1.toFixed(2),w-52,Y(d.p1)-4)}
     else if(d.kind==='trend')line(x1,Y(d.p1),x2,Y(d.p2),c);
+    else if(d.kind==='ray'){const y1=Y(d.p1),dx=x2-x1,y2=Y(d.p2),k=dx?Math.max(1,(dx>0?w-x1:-x1)/dx):1;line(x1,y1,x1+dx*k,y1+(y2-y1)*k,c)}
+    else if(d.kind==='ruler'){const diff=d.p2-d.p1;box(x1,Y(d.p1),x2,Y(d.p2),c);line(x1,Y(d.p1),x2,Y(d.p2),c);g.fillStyle='#edf1f8';g.fillText(`${diff>=0?'+':''}${diff.toFixed(2)} (${(diff/d.p1*100).toFixed(2)}%)  ${Math.round(toL(d.to)-toL(d.from))} bars`,Math.min(x1,x2)+4,Math.min(Y(d.p1),Y(d.p2))-5)}
     else if(d.kind==='zone')box(x1,Y(d.p1),x2,Y(d.p2),c);
     else if(d.kind==='fib')for(const k of [0,.236,.382,.5,.618,.786,1]){const v=d.p2+(d.p1-d.p2)*k;line(x1,Y(v),x2,Y(v),c);g.fillStyle=c;g.fillText(k+'  '+v.toFixed(2),Math.min(x1,x2),Y(v)-3)}
     else if(d.kind==='position'){box(x1,Y(d.entry),x2,Y(d.stop),'#ef8495');box(x1,Y(d.entry),x2,Y(d.target),'#58d4b8');g.fillStyle='#edf1f8';
