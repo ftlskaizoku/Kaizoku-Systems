@@ -57,7 +57,8 @@ function show(){
       lines.push(label+': losses '+share(losses)+' · wins '+share(wins))}}
   for(const {t,s} of rows.slice(-20).reverse()){
     const same=rows.filter(r=>r.t.id!==t.id&&r.t.side===t.side&&['break','side','confluence'].every(k=>r.s.flags[k]===s.flags[k])&&r.s.session===s.session);
-    lines.push('\n'+t.date.replace('T',' ')+' UTC · '+t.side+' · '+(t.result||'open')+' R · '+s.session,...s.facts);
+    const result=t.result==null||t.result===''?'open':Number.isFinite(Number(t.result))?Number(t.result).toFixed(2):t.result;
+    lines.push('\n'+t.date.replace('T',' ')+' UTC · '+t.side+' · '+result+' R · '+s.session,...s.facts);
     if(s.best!==undefined)lines.push('Went '+s.best.toFixed(2)+' R for you and '+s.worst.toFixed(2)+' R against you (candle extremes)');
     lines.push(same.length?'Similar trades: '+same.length+', '+same.filter(r=>Number(r.t.result)>0).length+' won':'Similar trades: none yet')}
   panel.replaceChildren(close,document.createTextNode('\n'+lines.join('\n')));panel.hidden=false}

@@ -2,13 +2,16 @@
 const host=$('goldchart'),tools=document.querySelector('.chart-tools'),sec=host.closest('section'),card=document.querySelector('.chart-card'),status=$('toolstatus');
 document.head.insertAdjacentHTML('beforeend',`<style>
 .kz-ws{position:fixed;inset:0;z-index:60;display:grid;grid-template:48px 1fr auto/44px 1fr auto;background:#0b111d}
-.kz-top,.kz-bottom{grid-column:1/-1;display:flex;gap:4px;align-items:center;padding:4px 8px;overflow-x:auto;border-block:1px solid var(--line);white-space:nowrap}
+.kz-top,.kz-bottom{grid-column:1/-1;display:flex;gap:4px;align-items:center;padding:4px 8px;border-block:1px solid var(--line)}
+.kz-top{overflow-x:auto;white-space:nowrap}
+.kz-bottom{flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;min-height:40px;max-height:96px;align-content:center}
+.kz-bottom #replaystatus{flex:1 1 240px;min-width:180px;margin:0;white-space:normal}
 .kz-ws button,.kz-ws select{min-height:32px;width:auto;margin:0;padding:4px 10px;font-size:13px}.kz-top .on{border-color:var(--accent);color:var(--accent)}.kz-end{margin-left:auto}
 .kz-ws .chart-tools{display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;margin:0;padding:4px;overflow-y:auto;border:0;min-height:0}.kz-ws .chart-tools>span{display:none}
 .kz-ws .chart-tools button{flex:none;width:36px;height:34px;padding:0;font-size:0;display:grid;place-items:center}
 .kz-ws .chart-tools button::before{content:'';width:19px;height:19px;background:currentColor;mask:var(--i) center/contain no-repeat}
 .kz-ws #goldchart{height:100%;min-height:0;min-width:0;border:0;border-radius:0;position:relative}
-.kz-side{width:380px;max-width:80vw;overflow:auto;padding:10px;border-left:1px solid var(--line);min-height:0}
+.kz-side{box-sizing:border-box;width:clamp(300px,28vw,380px);max-width:calc(100vw - 56px);min-width:0;overflow:auto;padding:10px;border-left:1px solid var(--line);min-height:0}
 .kz-nav{position:absolute;bottom:34px;left:50%;transform:translateX(-50%);z-index:5;display:flex;gap:2px;opacity:.7}</style>`);
 const el=(tag,cls,parent)=>{const n=document.createElement(tag);n.className=cls||'';parent?.append(n);return n};
 const btn=(label,parent,fn)=>{const b=el('button','',parent);b.type='button';b.textContent=label;b.onclick=fn;return b};
