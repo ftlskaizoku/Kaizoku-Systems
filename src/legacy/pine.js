@@ -5,12 +5,27 @@ let results=[],busy=false,stamp='',first=0;
 const worker=new Worker('/legacy/pine-worker.js');
 const cv=document.createElement('canvas');cv.style.cssText='position:absolute;left:0;top:0;z-index:3;pointer-events:none';host.append(cv);
 const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin:8px 0';
-panel.innerHTML='<input placeholder="Indicator name" aria-label="Indicator name"><input type="file" accept=".pine,.txt,.js" aria-label="Indicator script file"><textarea rows="6" placeholder="Paste FX Replay (JavaScript) or Pine Script here" style="width:100%"></textarea><button type="button">Add to chart</button><div></div><p class="mut" role="status"></p><p class="mut">FX Replay JavaScript support covers the indicator, input defaults, OHLC/time series, trendLine and rectangle APIs used by the adapter. It is not the full FX Replay runtime. Script inputs are edited in the code. PineTS is an independent LuxAlgo project, not affiliated with TradingView. <a href="/licenses/PINETS-LICENSE.txt" target="_blank" rel="noopener">AGPL-3.0 license</a> · <a href="https://github.com/LuxAlgo/PineTS" target="_blank" rel="noopener">source and documentation</a>.</p>';
+panel.innerHTML='<input placeholder="Indicator name" aria-label="Indicator name"><input type="file" accept=".pine,.txt,.js" aria-label="Indicator script file"><textarea rows="6" placeholder="Paste FX Replay (JavaScript) or Pine Script here" style="width:100%"></textarea><button type="button">Add to chart</button><div></div><p class="mut" role="status"></p><p class="mut">FX Replay JavaScript support covers the indicator, input defaults, OHLC/time series, trendLine and rectangle APIs used by the adapter. It is not the full FX Replay runtime. Open Settings on an indicator to edit its inputs. PineTS is an independent LuxAlgo project, not affiliated with TradingView. <a href="/licenses/PINETS-LICENSE.txt" target="_blank" rel="noopener">AGPL-3.0 license</a> · <a href="https://github.com/LuxAlgo/PineTS" target="_blank" rel="noopener">source and documentation</a>.</p>';
 (window.kzIndicatorsPanel||host.parentElement).append(panel);
 const [title,file,text,add,list,msg]=panel.children;
 const legend=document.createElement('div');legend.style.cssText='position:absolute;left:8px;top:6px;z-index:6;font-size:12px';host.append(legend);
 legend.onpointerdown=e=>e.stopPropagation();
 let editing=-1;
+const isFxr=src=>/\bindicator\s*\(\s*\{|\b(trendLine|rectangle)\./.test(src);
+function fields(src){const f=isFxr(src),lit=`true|false|-?\\d+(?:\\.\\d+)?|'[^'\\n]*'|"[^"\\n]*"`;
+  const re=new RegExp(f?`input(?:\\.\\w+|Int|Float|Bool|Color|String)?\\(\\s*(['"])(.*?)\\1\\s*,\\s*(${lit})`:`input(?:\\.\\w+)?\\(\\s*(${lit})\\s*,\\s*(?:title\\s*=\\s*)?"([^"\\n]*)"`,'g');
+  const seen={};return [...src.matchAll(re)].map(m=>{const raw=f?m[3]:m[1],start=m.index+(f?m[0].length-raw.length:m[0].indexOf(raw));const title=m[2],n=seen[title]=(seen[title]||0)+1;return {title,key:title+'#'+n,raw,start}})}
+function setValues(src,values){for(const x of fields(src).reverse()){const k=x.key in values?x.key:x.title;if(!(k in values))continue;const v=values[k],q=x.raw[0];
+  const out=/^['"]/.test(x.raw)?q+String(v).replace(/['"\\\n]/g,'')+q:/^(true|false)$/.test(x.raw)?String(!!v):String(Number.isFinite(Number(v))&&v!==''?Number(v):x.raw);
+  src=src.slice(0,x.start)+out+src.slice(x.start+x.raw.length)}return src}
+const form=document.createElement('div');form.hidden=true;form.style.cssText='position:absolute;left:8px;top:8px;z-index:8;max-height:85%;overflow:auto;padding:10px;background:#111a2b;border:1px solid #2b3954;border-radius:8px;font-size:12px';host.append(form);
+form.onpointerdown=e=>e.stopPropagation();form.onwheel=e=>e.stopPropagation();
+function settings(x){const all=fields(x.src),inputs={};form.replaceChildren(Object.assign(document.createElement('strong'),{textContent:x.name}));
+  for(const f of all){const row=document.createElement('label');row.style.cssText='display:flex;gap:8px;justify-content:space-between;margin:4px 0';
+    const i=document.createElement('input'),bool=/^(true|false)$/.test(f.raw);i.type=bool?'checkbox':'text';i.style.cssText='width:'+(bool?'auto':'150px')+';margin:0';
+    if(bool)i.checked=f.raw==='true';else i.value=f.raw.replace(/^['"]|['"]$/g,'');inputs[f.key]=i;row.append(f.title,i);form.append(row)}
+  if(!all.length)form.append(' has no editable settings.');
+  form.append(small('Apply',()=>{x.src=setValues(x.src,Object.fromEntries(Object.entries(inputs).map(([k,i])=>[k,i.type==='checkbox'?i.checked:i.value])));x.tuned=true;form.hidden=true;results=[];store()}),small('Cancel',()=>{form.hidden=true}));form.hidden=false}
 const small=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='min-height:0;padding:1px 6px;margin-left:4px;font-size:11px';b.onclick=fn;return b};
 const open=document.createElement('button');open.type='button';open.textContent='Pine scripts';open.onclick=()=>{panel.hidden=!panel.hidden};
 document.querySelector('.chart-tools').append(open);kzIcon(open);
@@ -19,6 +34,7 @@ file.onchange=async()=>{const f=file.files[0];if(f){name=f.name;text.value=await
 function store(){try{localStorage.setItem(KEY,JSON.stringify(scripts))}catch{}stamp='';
   legend.replaceChildren(...scripts.map((x,n)=>{const row=document.createElement('div');row.append(x.name,
     small(x.off?'Show':'Hide',()=>{x.off=!x.off;results=[];store()}),
+    small('Settings',()=>settings(x)),
     small('Edit',()=>{editing=n;title.value=x.name;text.value=x.src;add.textContent='Save changes';if(!panel.offsetParent)[...document.querySelectorAll('.kz-top button')].find(b=>b.textContent==='Indicators')?.click()}),
     small('Remove',()=>{scripts.splice(n,1);editing=-1;results=[];store()}));return row}));
   try{levelLines();renderChartBoxes()}catch{}

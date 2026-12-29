@@ -30,7 +30,7 @@ if(coach&&coach!==card)pages.Review.append(coach);
 if(sim&&sim!==card&&sim!==coach)pages.Order.append(sim);
 pages.Setup.append(...sec.children);sec.append(ws);
 open(candles.data().length?null:'Setup');if(!candles.data().length){side.hidden=false}
-window.kzIcon=b=>{const icons={Pointer:'M5 3l14 8-6 2-3 6z',Level:'M3 12h18',Vertical:'M12 3v18','Trend line':'M4 19L20 5',Rectangle:'M4 6h16v12H4z','Fib retracement':'M3 5h18M3 10h18M3 14h18M3 19h18','Long position':'M4 4h16v16H4zM4 14h16M12 11V7m-3 2l3-3 3 3','Short position':'M4 4h16v16H4zM4 10h16M12 13v4m-3-2l3 3 3-3','Clear drawings':'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13','Undo drawing':'M9 7L4 12l5 5M4 12h10a6 6 0 016 6'};
+window.kzIcon=b=>{const icons={Text:'M5 6h14M12 6v13',Pointer:'M5 3l14 8-6 2-3 6z',Level:'M3 12h18',Vertical:'M12 3v18','Trend line':'M4 19L20 5',Rectangle:'M4 6h16v12H4z','Fib retracement':'M3 5h18M3 10h18M3 14h18M3 19h18','Long position':'M4 4h16v16H4zM4 14h16M12 11V7m-3 2l3-3 3 3','Short position':'M4 4h16v16H4zM4 10h16M12 13v4m-3-2l3 3 3-3','Clear drawings':'M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13','Undo drawing':'M9 7L4 12l5 5M4 12h10a6 6 0 016 6'};
 b.style.setProperty('--i',`url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2'><path d='${icons[b.textContent]||''}'/></svg>`)}")`);b.title=b.textContent};
 // Actions leave the drawing bar: ranges go to the top, position actions appear on the selected position
 const sort=()=>{for(const b of [...tools.querySelectorAll('button')]){const t=b.textContent;
