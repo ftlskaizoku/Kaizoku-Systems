@@ -182,6 +182,15 @@ progress { width: 100%; accent-color: var(--accent) }
 .metric { margin: 0; background: var(--raised) }
 .metric strong { display: block; font-size: 26px; letter-spacing: -.04em; font-variant-numeric: tabular-nums }
 .metrics { margin: 16px 0 22px; grid-template-columns: repeat(3, minmax(0, 1fr)) }
+#dashboard-summary { grid-template-columns: repeat(3, minmax(0, 1fr)) }
+#dashboard-summary .metric { margin: 0 }
+.dashboard-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 14px }
+.dashboard-tiles > article, #analytics-details > article { padding: clamp(16px, 2vw, 26px) }
+.dashboard-tiles .eyebrow { margin-bottom: 7px }
+.dashboard-tiles h2 { margin: 0 0 7px }
+.dashboard-tiles p { min-height: 42px }
+.dashboard-note { margin-top: -10px }
+#analytics-details { display: grid; gap: 12px; margin-top: 16px }
 #analytics h3 { margin-top: 20px }
 .positive { color: var(--green) }
 .negative { color: var(--red) }
@@ -241,6 +250,7 @@ code { color: var(--accent) }
   .replay-fields { grid-template-columns: repeat(2, minmax(0, 1fr)) }
   .coachpanel #coachchecks { grid-template-columns: 1fr }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #dashboard-summary, .dashboard-tiles { grid-template-columns: 1fr }
   .chart-card, .coachpanel { padding: 12px }
   #goldchart { height: 420px }
 }

@@ -16,7 +16,7 @@ const ws=el('div','kz-ws'),top=el('div','kz-top',ws);ws.append(tools,host);
 const side=el('div','kz-side',ws),bottom=el('div','kz-bottom',ws);
 const pages={};for(const n of ['Setup','Order','Review','Indicators'])pages[n]=el('div','',side);window.kzIndicatorsPanel=pages.Indicators;
 let current;const open=n=>{current=current===n?null:n;side.hidden=!current;for(const k in pages)pages[k].hidden=k!==current};
-btn('☰ Menu',top,()=>document.querySelector('[data-tab="analytics"]').click());el('strong','',top).textContent='XAUUSD';
+btn('☰ Menu',top,()=>document.querySelector('[data-tab="dashboard"]').click());el('strong','',top).textContent='XAUUSD';
 const tf=$('interval'),frames=[...tf.options].map(o=>btn(o.textContent,top,()=>{tf.value=o.value;tf.dispatchEvent(new Event('change'));mark()}));
 const mark=()=>frames.forEach((b,i)=>b.classList.toggle('on',i===tf.selectedIndex));mark();
 const indicators=btn('Indicators',top,()=>open('Indicators'));

@@ -60,7 +60,7 @@ function lossReview(losses){
 }
 analytics=function(){
   const closed=trades.filter(t=>t.result!==''&&Number.isFinite(Number(t.result))).map(t=>({...t,r:Number(t.result)}));
-  const root=document.querySelector('#analytics');
+  const root=document.querySelector('#analytics-content');
   if(!closed.length){root.innerHTML='<article><h2>No results yet</h2><p class="mut">Record a trade with a net result in R in the trade journal to see your charts.</p></article><div id="reviewanalytics" hidden></div>';return}
   const wins=closed.filter(t=>t.r>0),losses=closed.filter(t=>t.r<0),net=sum(closed),lost=-sum(losses);
   let eq=0,peak=0,w=0,l=0,maxW=0,maxL=0;const curve=[0],under=[0];
