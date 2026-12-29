@@ -283,7 +283,7 @@ function levelLines(){
 function draw(fit=false){
   const chartBars=aggregate().slice(-1500);
   if(fit||!chartBars.length)candles.setData(chartBars);
-  else candles.update(chartBars.at(-1));
+  else{const prev=candles.data().at(-1)?.time;for(const b of chartBars)if(prev===undefined||b.time>=prev)candles.update(b)}
   if(fit){followReplay=true;$('followreplay').setAttribute('aria-pressed','true');$('followreplay').textContent='Following latest'}
   const overlayBucket=cursor===null?null:Math.floor(cursor/300);
   if(fit||overlayBucket!==lastOverlayBucket){levelLines();lastOverlayBucket=overlayBucket;
@@ -358,7 +358,7 @@ async function step(){
   if(cursor===null){$('replaystatus').textContent='Load a replay start first.';pause();return false}
   busy=true;
   try{
-    const span=Number($('interval').value)*60;
+    const span=window.kzStep||Number($('interval').value)*60;
     if(!futureBars.length)await replenishBars();
     else if(futureBars.length<240)replenishBars().catch(()=>{});
     if(!futureBars.length){pause();$('replaystatus').textContent='End of cached history.';return false}

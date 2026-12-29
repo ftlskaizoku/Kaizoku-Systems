@@ -17,7 +17,8 @@ const action=(label,fn)=>{const b=document.createElement('button');b.type='butto
 const toEnd=()=>{const a=list();a.splice(a.indexOf(sel),1);a.push(sel)};
 const press=re=>[...document.querySelectorAll('button')].find(b=>re.test(b.textContent))?.click();
 const remove=()=>{if(!sel||sel.lock)return;list().splice(list().indexOf(sel),1);sel=null;save()};
-action('Place at market',()=>{toEnd();press(/^Enter at market/)});action('Journal',()=>{toEnd();press(/^Journal this/)});action('Pending order',()=>{const d=data(),s=sel,dir=s.side==='Long'?1:-1;
+action('Place order',()=>window.kzOrderFrom(sel));action('Journal',()=>{toEnd();press(/^Journal this/)});action('Pending order',()=>{const d=data(),s=sel,dir=s.side==='Long'?1:-1;
+  if(!s.pending&&(position||list().some(x=>x!==s&&x.pending))){simMessage('Close the open trade or cancel the existing pending order first.');return}
   if((s.entry-s.stop)*dir<=0||(s.target-s.entry)*dir<=0){simMessage('Stop and target are on the wrong side of the entry.');status.textContent='Check the stop and target.';return}
   s.pending=!s.pending;if(s.pending){s.armed=cursor;s.above=d.at(-1).close>s.entry}save();status.textContent=s.pending?'Pending order placed. It fills when replay reaches '+s.entry.toFixed(2)+'.':'Pending order cancelled.'});
 action('Delete',remove);
@@ -43,7 +44,7 @@ checkBar=async b=>{
         s.pending=false;shown=null;save();
         if(risk<=0||(s.target-entry)*dir<=0){simMessage('Pending order cancelled: price gapped past its stop or target.');return}
         const m=nyParts(b.time).minute;
-        position={id:crypto.randomUUID(),side:s.side,entry,stop:s.stop,target:s.target,risk,spread:sp,session:m>=570&&m<960?'New York':m>=180&&m<570?'London':'Asia',time:b.time};
+        position={id:crypto.randomUUID(),side:s.side,entry,stop:s.stop,target:s.target,risk,spread:sp,session:m>=570&&m<960?'New York':m>=180&&m<570?'London':'Asia',time:b.time,lots:s.lots};
         positionLines=[['ENTRY',entry,'#e8b96b',0],['STOP',s.stop,'#ef8495',2],['TARGET',s.target,'#58d4b8',2]].map(([title,price,color,lineStyle])=>candles.createPriceLine({title,price,color,lineStyle,lineWidth:2,axisLabelVisible:true}));
         if(typeof captureCoach==='function'){position.coach=captureCoach();if(position.coach&&typeof saveTradeCoach==='function')saveTradeCoach(position).catch(e=>simMessage('Review save failed: '+e.message))}
         queueSnapshot();simMessage(s.side+' order filled at '+entry.toFixed(3));

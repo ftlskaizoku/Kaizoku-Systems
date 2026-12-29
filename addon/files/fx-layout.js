@@ -35,7 +35,7 @@ addEventListener('keydown',e=>{
   const run={' ':()=>$('playreplay').click(),'.':()=>$('stepreplay').click(),',':()=>back.click(),b:()=>press(/^Buy/),s:()=>press(/^Sell/),x:()=>press(/^Close pos/)}[e.key.toLowerCase()];
   if(run){e.preventDefault();run()}});
 let acct={start:100000,risk:1};try{acct={...acct,...JSON.parse(localStorage.getItem('kaizoku-account'))}}catch{}
-const balance=()=>acct.start*(1+trades.reduce((s,t)=>s+(Number(t.result)||0),0)*acct.risk/100);
+const balance=()=>{let c={};try{c=JSON.parse(localStorage.getItem('kaizoku-pnl'))||{}}catch{}return trades.reduce((s,t)=>s+(c[t.id]??(Number(t.result)||0)*acct.start*acct.risk/100),acct.start)};
 const riskCash=()=>balance()*acct.risk/100,cash=n=>(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-US',{maximumFractionDigits:2});
 window.kzMoney=d=>{const r=riskCash(),dist=Math.abs(d.entry-d.stop);return dist?`  Risk ${cash(r)}  Target ${cash(r*Math.abs(d.target-d.entry)/dist)}  Qty ${(r/(dist*100)).toFixed(2)} lots`:''};
 const money=add('button','',()=>{
@@ -49,7 +49,7 @@ let hover=null;chart.subscribeCrosshairMove(p=>{hover=p.time??null});
 setInterval(()=>{
   const d=candles.data();let text=balance?cash(balance()):'';
   if(position&&minuteBars.length){const px=minuteBars.at(-1).close+(position.side==='Short'?position.spread:0);
-    text+='  ·  Open P&L '+cash((px-position.entry)*(position.side==='Long'?1:-1)/position.risk*riskCash())}
+    text+='  ·  Open P&L '+cash((px-position.entry)*(position.side==='Long'?1:-1)*(position.lots??0)*100)}
   money.textContent=text;
   let i=hover===null?d.length-1:d.findIndex(x=>x.time===hover);if(i<0)i=d.length-1;
   const c=d[i];if(!c){read.textContent='';return}
