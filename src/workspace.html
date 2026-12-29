@@ -170,6 +170,7 @@
 <label>Direction and structure agree<select name="structure"><option>Unknown</option><option>Yes</option><option>No</option><option>Unclear</option></select></label>
 <label>Pullback to relevant zone<select name="zone"><option>Unknown</option><option>Yes</option><option>No</option><option>Unclear</option></select></label>
 </div>
+<label>Pattern<input name="pattern" list="patterns" maxlength="60" placeholder="e.g. DR retest"></label><datalist id="patterns"><option value="DR retest"><option value="IDR retest"><option value="Supply or demand"><option value="Liquidity sweep"><option value="Engulfing"></datalist>
 <label>Notes<textarea name="notes" rows="3" placeholder="Entry, stop, target, candle close and observations"></textarea></label>
 <label>Chart screenshot<input id="imagefile" type="file" accept="image/png,image/jpeg,image/webp"></label>
 <img id="preview" alt="Screenshot preview" hidden><button type="button" id="removeimage" hidden>Remove screenshot</button>
