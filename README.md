@@ -7,14 +7,14 @@ Kaizoku Systems is a private workspace for manually backtesting XAUUSD (gold), r
 - Download or import XAUUSD candles, choose a replay start, and step through price action at your own pace.
 - Review Asia, DR and IDR ranges, mark levels, and record your own structure, zone, rejection and ZMB observations. The chart starts with fewer range lines; additional lines remain available in Chart indicators.
 - Draw horizontal levels, trend lines and zones on the local replay chart. These drawings are saved in that browser.
-- Use the chart-side drawing toolbar, navigation controls, and Pine Script v5/v6 upload or paste. Pine scripts run in a browser worker against up to 1,500 visible candles and are saved in that browser; the current renderer supports price-chart plots, lines, boxes and labels.
+- Use the chart-side drawing toolbar, navigation controls, and FX Replay JavaScript or Pine Script v5/v6 upload and paste. Scripts run in a browser worker against up to 1,500 visible candles and are saved in that browser; the renderer supports price-chart plots, lines, boxes and labels.
 - Plan stops and targets, simulate positions during replay, and record entry, stop, target and exit with the trade.
 - Explore win rate, net R, expectancy, drawdown, weekday, month, UTC entry-time, confluence and 10:00 New York open results.
 - Read local rule-based pattern summaries from your journal. They use saved records in the browser and do not require a paid AI API key.
 - Save replay sessions, chart settings, strategy versions and workspace backups.
 - Sign in with Google or an optional password to access the private workspace.
 
-The trader makes the setup and entry decisions. The strategy review provides prompts and candle observations. It does not place live orders or automatically validate the ZMB formula. The Pine renderer is an overlay on the price chart; separate panes, tables, fills and shape markers are not yet supported. PineTS compatibility is partial, so scripts that use unsupported Pine features may need changes.
+The trader makes the setup and entry decisions. The strategy review provides prompts and candle observations. It does not place live orders or automatically validate the ZMB formula. The indicator renderer is an overlay on the price chart; separate panes, tables, fills and shape markers are not yet supported. PineTS compatibility is partial, and the FX Replay JavaScript adapter implements the indicator, input-default, OHLC/time, trendLine and rectangle APIs used by these indicators. Scripts that use other APIs may need changes.
 
 ## License
 

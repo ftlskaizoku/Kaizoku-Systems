@@ -38,7 +38,7 @@ const sort=()=>{for(const b of [...tools.querySelectorAll('button')]){const t=b.
   else if(/^(Journal|Enter)/.test(t))b.hidden=true;
   else if(t==='Pine scripts'){b.hidden=true;indicators.onclick=()=>{open('Indicators');const p=pages.Indicators.firstElementChild;if(p)p.hidden=false}}
   else kzIcon(b)}
-  const pine=ws.querySelector('input[accept=".pine,.txt"]')?.parentElement;if(pine&&pine.parentElement!==pages.Indicators)pages.Indicators.append(pine)};
+  const pine=ws.querySelector('input[accept=".pine,.txt,.js"]')?.parentElement;if(pine&&pine.parentElement!==pages.Indicators)pages.Indicators.append(pine)};
 sort();new MutationObserver(sort).observe(ws,{childList:true});new MutationObserver(sort).observe(tools,{childList:true});
 const time=chart.timeScale(),price=()=>chart.priceScale('right');
 window.kzReset=()=>{price().applyOptions({autoScale:true});const n=candles.data().length;time.setVisibleLogicalRange({from:n-150,to:n+15});setFollowReplay(true)};

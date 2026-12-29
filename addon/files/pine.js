@@ -5,16 +5,28 @@ let results=[],busy=false,stamp='',first=0;
 const worker=new Worker('/legacy/pine-worker.js');
 const cv=document.createElement('canvas');cv.style.cssText='position:absolute;left:0;top:0;z-index:3;pointer-events:none';host.append(cv);
 const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin:8px 0';
-panel.innerHTML='<input type="file" accept=".pine,.txt" aria-label="Pine script file"><textarea rows="6" placeholder="Or paste Pine Script v5 or v6 here" style="width:100%"></textarea><button type="button">Add to chart</button><div></div><p class="mut" role="status"></p><p class="mut">PineTS is an independent LuxAlgo project, not affiliated with TradingView. <a href="/licenses/PINETS-LICENSE.txt" target="_blank" rel="noopener">AGPL-3.0 license</a> · <a href="https://github.com/LuxAlgo/PineTS" target="_blank" rel="noopener">source and documentation</a>.</p>';
+panel.innerHTML='<input placeholder="Indicator name" aria-label="Indicator name"><input type="file" accept=".pine,.txt,.js" aria-label="Indicator script file"><textarea rows="6" placeholder="Paste FX Replay (JavaScript) or Pine Script here" style="width:100%"></textarea><button type="button">Add to chart</button><div></div><p class="mut" role="status"></p><p class="mut">FX Replay JavaScript support covers the indicator, input defaults, OHLC/time series, trendLine and rectangle APIs used by the adapter. It is not the full FX Replay runtime. Script inputs are edited in the code. PineTS is an independent LuxAlgo project, not affiliated with TradingView. <a href="/licenses/PINETS-LICENSE.txt" target="_blank" rel="noopener">AGPL-3.0 license</a> · <a href="https://github.com/LuxAlgo/PineTS" target="_blank" rel="noopener">source and documentation</a>.</p>';
 (window.kzIndicatorsPanel||host.parentElement).append(panel);
-const [file,text,add,list,msg]=panel.children;
+const [title,file,text,add,list,msg]=panel.children;
+const legend=document.createElement('div');legend.style.cssText='position:absolute;left:8px;top:6px;z-index:6;font-size:12px';host.append(legend);
+legend.onpointerdown=e=>e.stopPropagation();
+let editing=-1;
+const small=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='min-height:0;padding:1px 6px;margin-left:4px;font-size:11px';b.onclick=fn;return b};
 const open=document.createElement('button');open.type='button';open.textContent='Pine scripts';open.onclick=()=>{panel.hidden=!panel.hidden};
 document.querySelector('.chart-tools').append(open);kzIcon(open);
 let name='';
 file.onchange=async()=>{const f=file.files[0];if(f){name=f.name;text.value=await f.text()}};
 function store(){try{localStorage.setItem(KEY,JSON.stringify(scripts))}catch{}stamp='';
-  list.replaceChildren(...scripts.map((s,i)=>{const b=document.createElement('button');b.type='button';b.textContent='Remove '+s.name;b.onclick=()=>{scripts.splice(i,1);results=[];store()};return b}))}
-add.onclick=()=>{const src=text.value.trim();if(!src)return;scripts.push({src,name:name||src.match(/(?:indicator|study)\s*\(\s*["']([^"']+)/)?.[1]||'Script '+(scripts.length+1)});name='';text.value='';file.value='';msg.textContent='Running…';store()};
+  legend.replaceChildren(...scripts.map((x,n)=>{const row=document.createElement('div');row.append(x.name,
+    small(x.off?'Show':'Hide',()=>{x.off=!x.off;results=[];store()}),
+    small('Edit',()=>{editing=n;title.value=x.name;text.value=x.src;add.textContent='Save changes';if(!panel.offsetParent)[...document.querySelectorAll('.kz-top button')].find(b=>b.textContent==='Indicators')?.click()}),
+    small('Remove',()=>{scripts.splice(n,1);editing=-1;results=[];store()}));return row}));
+  try{levelLines();renderChartBoxes()}catch{}
+}
+add.onclick=()=>{const src=text.value.trim();if(!src)return;
+  const entry={src,name:title.value.trim()||name.replace(/\.\w+$/,'')||'Indicator '+(scripts.length+1)};
+  if(editing>=0)scripts[editing]=entry;else scripts.push(entry);
+  editing=-1;name='';title.value=text.value=file.value='';add.textContent='Add to chart';msg.textContent='Running…';store()};
 worker.onmessage=({data})=>{busy=false;results=data.out;msg.textContent=data.errors.join(' · ')||(scripts.length?'Scripts are on the chart.':'')};
 worker.onerror=e=>{busy=false;msg.textContent='Pine engine failed: '+e.message};
 setInterval(()=>{
@@ -23,10 +35,11 @@ setInterval(()=>{
   const last=d.at(-1),y=candles.priceToCoordinate(last.close);
   if(typeof playing!=='undefined'&&playing&&(y===null||y<0||y>host.clientHeight-30))chart.priceScale('right').applyOptions({autoScale:true});
   const now=d.length+':'+last.time+':'+last.close;
-  if(busy||now===stamp||!scripts.length)return;
+  const on=scripts.filter(x=>!x.off);
+  if(busy||now===stamp||!on.length)return;
   stamp=now;busy=true;
   const step=Math.min(...d.slice(-20).map((b,i,a)=>i?b.time-a[i-1].time:Infinity))||300,tf=Number.isFinite(step)?step/60:5;
-  worker.postMessage({scripts,tf:String(tf),bars:d.map(b=>({openTime:b.time*1000,closeTime:(b.time+tf*60)*1000-1,open:b.open,high:b.high,low:b.low,close:b.close,volume:0}))});
+  worker.postMessage({scripts:on,tf:String(tf),bars:d.map(b=>({openTime:b.time*1000,closeTime:(b.time+tf*60)*1000-1,open:b.open,high:b.high,low:b.low,close:b.close,volume:0}))});
 },700);
 function paint(){
   requestAnimationFrame(paint);

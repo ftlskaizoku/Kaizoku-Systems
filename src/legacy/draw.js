@@ -1,9 +1,8 @@
 (()=>{
 const host=$('goldchart'),ts=chart.timeScale(),KEY='kaizoku-chart-drawings';
-window.kzDrawInstalled=true;
 const list=()=>window.kaizokuDrawings||(window.kaizokuDrawings=[]);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(list()))}catch{}};
-window.renderChartBoxes?.();
+if(typeof renderChartBoxes==='function'){const old=renderChartBoxes;renderChartBoxes=()=>{const all=window.kaizokuDrawings;window.kaizokuDrawings=[];try{old()}finally{window.kaizokuDrawings=all}};renderChartBoxes()}
 let tool='select',sel=null,draft=null,drag=null;
 const data=()=>candles.data(),step=()=>{const d=data();return d.length>1?d[d.length-1].time-d[d.length-2].time:300};
 // Times and bar positions convert both ways, including the empty space beside the candles
