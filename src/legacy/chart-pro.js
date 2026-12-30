@@ -4,13 +4,13 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .kz-ws{position:fixed;inset:0;z-index:60;display:grid;grid-template:48px 1fr auto/44px 1fr auto;background:#0b111d}
 .kz-top,.kz-bottom{grid-column:1/-1;display:flex;gap:4px;align-items:center;padding:4px 8px;border-block:1px solid var(--line)}
 .kz-top{overflow-x:auto;white-space:nowrap}
-.kz-bottom{flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;min-height:40px;max-height:96px;align-content:center}
+.kz-bottom{flex-wrap:wrap;overflow-x:hidden;overflow-y:auto;min-height:40px;align-content:center}.kz-ws .kz-bottom button,.kz-ws .kz-bottom select,.kz-ws .kz-bottom input[type=datetime-local]{min-height:27px;padding:2px 8px;font-size:12px}.kz-ws .kz-bottom #toolstatus{font-size:11px;margin:0}.kz-ws .kz-bottom #toolstatus:empty{display:none}body:has(#replay:not([hidden]) .kz-ws),html:has(#replay:not([hidden]) .kz-ws){overflow:hidden}
 .kz-bottom #replaystatus{flex:1 1 240px;min-width:180px;margin:0;white-space:normal}
 .kz-timeline{display:flex;align-items:center;gap:6px;flex:1 1 220px;min-width:180px;padding:0 5px;color:#a6bac7;font-size:10px;font-variant-numeric:tabular-nums}
 .kz-timeline input{width:100%;min-width:80px;margin:0;padding:0;accent-color:#e8b96b}.kz-timeline time{min-width:94px;text-align:right}
 .kz-ws button,.kz-ws select{min-height:32px;width:auto;margin:0;padding:4px 10px;font-size:13px}.kz-top .on{border-color:var(--accent);color:var(--accent)}.kz-end{margin-left:auto}
 .kz-ws .chart-tools{display:flex;flex-direction:column;flex-wrap:nowrap;gap:2px;margin:0;padding:4px;overflow-y:auto;border:0;min-height:0}.kz-ws .chart-tools>span{display:none}
-.kz-ws .chart-tools button{flex:none;width:36px;height:34px;padding:0;font-size:0;display:grid;place-items:center}
+.kz-ws .chart-tools button{flex:none;width:34px;height:28px;min-height:28px;padding:0;font-size:0;display:grid;place-items:center}
 .kz-ws .chart-tools button::before{content:'';width:19px;height:19px;background:currentColor;mask:var(--i) center/contain no-repeat}
 .kz-ws #goldchart{height:100%;min-height:0;min-width:0;border:0;border-radius:0;position:relative}
 .kz-side{box-sizing:border-box;width:clamp(300px,28vw,380px);max-width:calc(100vw - 56px);min-width:0;overflow:auto;padding:10px;border-left:1px solid var(--line);min-height:0}
@@ -21,6 +21,7 @@ const el=(tag,cls,parent)=>{const n=document.createElement(tag);n.className=cls|
 const btn=(label,parent,fn)=>{const b=el('button','',parent);b.type='button';b.textContent=label;b.onclick=fn;return b};
 const ws=el('div','kz-ws'),top=el('div','kz-top',ws);ws.append(tools,host);
 const side=el('div','kz-side',ws),bottom=el('div','kz-bottom',ws);
+const quiet=()=>{if(status.textContent.startsWith('Choose a tool'))status.textContent=''};new MutationObserver(quiet).observe(status,{childList:true,characterData:true,subtree:true});quiet();
 const pages={};for(const n of ['Setup','Order','Review','Indicators','Objects'])pages[n]=el('div','',side);window.kzIndicatorsPanel=pages.Indicators;
 let current;const open=n=>{current=current===n?null:n;side.hidden=!current;for(const k in pages)pages[k].hidden=k!==current;if(current==='Objects')renderObjects()};
 btn('☰ Menu',top,()=>document.querySelector('[data-tab="dashboard"]').click());el('strong','',top).textContent='XAUUSD';

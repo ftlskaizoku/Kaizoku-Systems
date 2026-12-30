@@ -48,6 +48,7 @@ function store(){try{localStorage.setItem(KEY,JSON.stringify(scripts))}catch{}st
   try{levelLines();renderChartBoxes()}catch{}
 }
 add.onclick=()=>{const src=text.value.trim();if(!src)return;
+  if(editing<0&&scripts.some(x=>x.src.trim()===src)){msg.textContent='This script is already on the chart.';return}
   const entry={src,name:title.value.trim()||name.replace(/\.\w+$/,'')||'Indicator '+(scripts.length+1)};
   if(editing>=0)scripts[editing]=entry;else scripts.push(entry);
   editing=-1;name='';title.value=text.value=file.value='';add.textContent='Add to chart';msg.textContent='Running…';store()};

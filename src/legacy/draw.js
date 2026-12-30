@@ -12,7 +12,7 @@ const toT=l=>{const d=data(),n=d.length,i=Math.round(l);return i<0?d[0].time+i*s
 const X=t=>ts.logicalToCoordinate(Math.round(toL(t))),Y=p=>candles.priceToCoordinate(p);
 document.head.insertAdjacentHTML('beforeend','<style>.kz-cur *{cursor:var(--cur)!important}</style>');
 const cv={style:{set cursor(v){host.style.setProperty('--cur',v);host.classList.toggle('kz-cur',!!v)}}};
-const menu=document.createElement('div');menu.style.cssText='position:absolute;z-index:6;display:none;gap:4px';host.append(menu);
+const menu=document.createElement('div');menu.style.cssText='position:absolute;z-index:7;display:none;gap:4px;flex-wrap:wrap;align-items:center;max-width:calc(100% - 90px);padding:4px 6px;background:#0f131b;border:1px solid #2a3242;border-radius:8px';host.append(menu);
 menu.onpointerdown=e=>e.stopPropagation();
 const action=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;menu.append(b)};
 const toEnd=()=>{const a=list();a.splice(a.indexOf(sel),1);a.push(sel)};
@@ -147,19 +147,18 @@ function render(g,w,h){
       const pill=(text,y,bg)=>{const t=g.measureText(text).width+12;g.fillStyle=bg;g.fillRect(mid-t/2,y-9,t,18);g.fillStyle='#fff';g.textAlign='center';g.fillText(text,mid,y+4);g.textAlign='left'};
       const gap=p=>`${Math.abs(p-d.entry).toFixed(2)} (${(Math.abs(p-d.entry)/d.entry*100).toFixed(2)}%)`,up=d.side==='Long'?-12:12;
       if(d===sel){pill('Target '+d.target.toFixed(2)+'  '+gap(d.target),Y(d.target)+up,'#167d69');pill('Stop '+d.stop.toFixed(2)+'  '+gap(d.stop),Y(d.stop)-up,'#a8364b')}
-      pill(`${d.pending?'PENDING  ':''}R:R ${rr}${d===sel?money(d):''}`,Y(d.entry),'#273247')}
+      pill(`${d.pending?'PENDING  ':''}R:R ${rr}`,Y(d.entry),'#273247');const cash=d===sel?money(d).trim():'';if(cash)pill(cash,Y(d.entry)+19,'#1b2433')}
     if(d.text){g.fillStyle=c;g.font='12px sans-serif';g.fillText(d.text,d.kind==='hline'?8:d.kind==='text'?x1:Math.min(x1,x2)+4,Y(d.p1??d.entry)-(d.kind==='text'?0:6));g.font='11px sans-serif'}
   }
   g.setLineDash([]);
   if(sel){for(const [,x,y] of handles(sel)){g.fillStyle='#fff';g.beginPath();g.arc(x,y,4,0,7);g.fill()}}
 }
-const order=document.createElement('button');order.type='button';order.textContent='Place order';order.style.cssText='position:absolute;z-index:6;display:none;min-height:0;padding:3px 10px;font-size:12px;background:#2962ff;border-color:#2962ff;color:#fff';
-order.onclick=()=>window.kzOrderFrom(sel);host.append(order);
+const order=document.createElement('button');order.type='button';order.textContent='Place order';order.style.cssText='display:none;min-height:0;padding:3px 10px;font-size:12px;background:#2962ff;border-color:#2962ff;color:#fff';
+order.onclick=()=>window.kzOrderFrom(sel);menu.prepend(order);
 // The toolbar floats above the selected drawing; Place order sits beside the entry price
 function place(){order.style.display=sel?.kind==='position'&&!sel.hidden&&data().length?'block':'none';if(!sel||!data().length)return;
   const w=ts.width(),ys=(sel.kind==='position'?[sel.stop,sel.target]:[sel.p1,sel.p2]).map(Y),top=Math.min(...ys),x=X(sel.from);
-  menu.style.left=Math.max(0,Math.min(w-menu.offsetWidth,x))+'px';menu.style.top=(top>menu.offsetHeight+30?top-menu.offsetHeight-26:Math.max(...ys)+26)+'px';
-  if(sel.kind==='position'){order.style.left=Math.max(0,Math.min(w-100,X(sel.to)+8))+'px';order.style.top=(Y(sel.entry)-12)+'px'}}
+  menu.style.left=Math.max(0,Math.min(w-menu.offsetWidth,x))+'px';menu.style.top=(top>menu.offsetHeight+30?top-menu.offsetHeight-26:Math.max(...ys)+26)+'px';}
 const money=d=>{try{return window.kzMoney?.(d)??''}catch{return ''}};
 const update=kzLayer('top',render);let sig='';
 (function paint(){requestAnimationFrame(paint);if(sel&&!list().includes(sel))sel=null;sync();const now=JSON.stringify([list(),draft,list().indexOf(sel)]);if(now!==sig){sig=now;update()}place()})();

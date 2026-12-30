@@ -21,13 +21,15 @@ const est=el('div','padding:8px;background:#0d0d0d;border-radius:6px',panel);
 units.oninput=()=>{edited=true;update()};riskPct.oninput=()=>{edited=false;update()};
 const at=()=>type==='Market'?price()+(side==='Long'?spread():0):Number(entry.value);
 function update(){
+  const open=!!position;for(const i of [riskPct,stop,target,units])i.disabled=open;entry.disabled=open||type==='Market';if(typeof submit!=='undefined')submit.disabled=open;
+  if(open){est.textContent='Trade open. Move SL or TP on the chart, or close it with ✕.';return}
   if(price()===undefined)return;const e=at(),dist=Math.abs(e-stop.value);
   if(type==='Market'&&document.activeElement!==entry)entry.value=e.toFixed(3);
   if(!edited&&stop.value&&dist)units.value=(acct.start*riskPct.value/100/(dist*100)).toFixed(2);
   const lots=Number(units.value),loss=dist*lots*100,profit=Math.abs(target.value-e)*lots*100;
   est.textContent=stop.value&&target.value?`Est. loss $${loss.toFixed(2)}  ·  Est. profit $${profit.toFixed(2)}  ·  R:R ${(profit/loss||0).toFixed(2)}`:'Set a stop loss and take profit.'}
 function suggest(){const p=price();if(p===undefined)return;const d=side==='Long'?1:-1;edited=false;stop.value=(p-d*4).toFixed(3);target.value=(p+d*8).toFixed(3)}
-btn('Place order',panel,()=>{
+var submit=btn('Place order',panel,()=>{
   if(cursor===null)return say('Load a replay start first.');
   if(position)return say('Close the open trade before placing another order.');
   if((window.kaizokuDrawings||[]).some(d=>d.pending))return say('Cancel the existing pending order first.');
