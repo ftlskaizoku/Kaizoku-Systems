@@ -11,7 +11,7 @@ import { exportWorkspace } from '@/lib/backup';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const kinds=['sessions','settings','strategies','layouts','runs','reviews'];
-const fields=['date','symbol','session','side','setup','asia','dr','retest','zmb','structure','zone','confluence','open10','pattern','entryPrice','stopPrice','targetPrice','exitPrice','result','notes','image'];
+const fields=['date','symbol','session','side','setup','asia','dr','retest','zmb','structure','zone','confluence','open10','pattern','entryPrice','stopPrice','targetPrice','exitPrice','result','notes','image','tags','shots'];
 const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
 function trade(row:Record<string,unknown>){
   if(!row||typeof row!=='object')throw Error('Invalid trade');
@@ -19,6 +19,9 @@ function trade(row:Record<string,unknown>){
   if(!t.date||!['Long','Short'].includes(t.side))throw Error('Date and direction are required');
   if(t.result&&(!Number.isFinite(Number(t.result))||Math.abs(Number(t.result))>10000))throw Error('Invalid result');
   if(t.image&&(!/^data:image\/(png|jpeg|webp);base64,/.test(t.image)||t.image.length>3000000))throw Error('Image must be PNG, JPEG or WebP under 2 MB');
+  if(t.tags.length>4000)throw Error('Too many tags');
+  if(t.shots){let list;try{list=JSON.parse(t.shots)}catch{throw Error('Invalid screenshots')}
+    if(!Array.isArray(list)||list.length>3||t.shots.length>1500000||!list.every(x=>/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+\/=]+$/.test(x)))throw Error('Screenshots are too large or invalid')}
   return t;
 }
 // Friends' rows are stored under their own prefix, so no ID from the browser can reach another person's data

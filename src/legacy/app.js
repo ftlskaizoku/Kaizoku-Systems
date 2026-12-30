@@ -30,7 +30,7 @@ $('removeimage').onclick=()=>{image='';$('imagefile').value='';preview()};
 $('cancel').onclick=reset;
 form.onsubmit=async e=>{
   e.preventDefault();
-  const row=Object.fromEntries(new FormData(form));row.image=image;if(editing)row.id=editing;
+  const row=Object.fromEntries(new FormData(form));row.image=image;if(editing){row.id=editing;const old=trades.find(x=>x.id===editing);row.tags=old?.tags;row.shots=old?.shots}
   try{await post('/api/save',row);reset();await refresh();status('Trade saved.')}catch(err){status(err.message)}
 };
 function edit(id){

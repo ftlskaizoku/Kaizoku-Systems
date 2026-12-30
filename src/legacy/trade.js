@@ -29,6 +29,8 @@ function update(){
   const lots=Number(units.value),loss=dist*lots*100,profit=Math.abs(target.value-e)*lots*100;
   est.textContent=stop.value&&target.value?`Est. loss $${loss.toFixed(2)}  ·  Est. profit $${profit.toFixed(2)}  ·  R:R ${(profit/loss||0).toFixed(2)}`:'Set a stop loss and take profit.'}
 function suggest(){const p=price();if(p===undefined)return;const d=side==='Long'?1:-1;edited=false;stop.value=(p-d*4).toFixed(3);target.value=(p+d*8).toFixed(3)}
+const auto=el('input','width:auto;margin:0 6px 0 0',null);auto.type='checkbox';auto.checked=localStorage.getItem('kaizoku-journal-auto')!=='0';auto.onchange=()=>localStorage.setItem('kaizoku-journal-auto',auto.checked?'1':'0');el('label','display:flex;align-items:center',panel,'Open journal after placing').prepend(auto);
+const journal=key=>{if(auto.checked)window.kzJournalOpen?.(key)};
 var submit=btn('Place order',panel,()=>{
   if(cursor===null)return say('Load a replay start first.');
   if(position)return say('Close the open trade before placing another order.');
@@ -38,12 +40,12 @@ var submit=btn('Place order',panel,()=>{
   if(type==='Market'){
     if(position)return say('Close the open position first.');
     $('simstop').value=s;$('simtarget').value=t;enter(side);
-    if(position){position.lots=lots;say(`Market order executed: ${side==='Long'?'Buy':'Sell'} ${lots} at ${position.entry.toFixed(3)}`)}
+    if(position){position.lots=lots;say(`Market order executed: ${side==='Long'?'Buy':'Sell'} ${lots} at ${position.entry.toFixed(3)}`);journal(position.id)}
     else say($('simstatus').textContent);return}
   const above=price()>e,limit=side==='Long'?above:!above;
   if(limit!==(type==='Limit'))return say(`At this price it would be a ${limit?'Limit':'Stop'} order.`);
-  (window.kaizokuDrawings||=[]).push({kind:'position',side:side==='Long'?'Long':'Short',entry:e,stop:s,target:t,lots,from:cursor,to:cursor+7500,pending:true,armed:cursor,above});
-  try{localStorage.setItem('kaizoku-chart-drawings',JSON.stringify(window.kaizokuDrawings))}catch{return say('Order is active for this replay, but browser storage is full; it may not survive refresh.')}say(type+' order placed at '+e.toFixed(3))},'background:#1d4ed8;color:#fff');
+  const jid=crypto.randomUUID();(window.kaizokuDrawings||=[]).push({jid,kind:'position',side:side==='Long'?'Long':'Short',entry:e,stop:s,target:t,lots,from:cursor,to:cursor+7500,pending:true,armed:cursor,above});
+  try{localStorage.setItem('kaizoku-chart-drawings',JSON.stringify(window.kaizokuDrawings))}catch{return say('Order is active for this replay, but browser storage is full; it may not survive refresh.')}say(type+' order placed at '+e.toFixed(3));journal(jid)},'background:#1d4ed8;color:#fff');
 riskPct.value=acct.risk;mark();
 const openPanel=()=>{if(page.hidden)[...document.querySelectorAll('.kz-top button')].find(b=>b.textContent==='Order')?.click()};
 window.kzOrderFrom=d=>{loadAcct();side=d.side;const p=price(),near=Math.abs(p-d.entry)<.3;type=near?'Market':(d.side==='Long')===(p>d.entry)?'Limit':'Stop';
