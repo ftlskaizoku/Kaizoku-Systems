@@ -92,7 +92,7 @@ const nav=el('div','kz-nav',host);btn('←',nav,()=>panX(-.15));btn('→',nav,()
 nav.onpointerdown=e=>e.stopPropagation();
 // A normal drag only moves left and right; hold Shift (or turn "auto" off) to move up and down too
 host.addEventListener('pointerdown',e=>{if(nav.contains(e.target))return;
-  if(!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))document.activeElement?.blur();
+  if(!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)){host.tabIndex=0;host.focus({preventScroll:true})}
   if(e.shiftKey)price().applyOptions({autoScale:false})},true);
 host.addEventListener('dblclick',kzReset);
 // Arrow keys work whenever the chart is on screen. Tap for a small step, hold to glide; Ctrl moves faster

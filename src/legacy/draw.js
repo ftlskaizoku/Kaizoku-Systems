@@ -163,6 +163,56 @@ function place(){order.style.display=sel?.kind==='position'&&!sel.hidden&&data()
 const money=d=>{try{return window.kzMoney?.(d)??''}catch{return ''}};
 const update=kzLayer('top',render);let sig='';
 (function paint(){requestAnimationFrame(paint);if(sel&&!list().includes(sel))sel=null;sync();const now=JSON.stringify([list(),draft,list().indexOf(sel)]);if(now!==sig){sig=now;update()}place()})();
+// TradingView keyboard shortcuts
+let past=[JSON.stringify(list())],future=[],copied=null,typed='',timer,mouse=null;
+host.addEventListener('pointermove',e=>{mouse=point(e)},true);
+setInterval(()=>{if(drag)return;const j=JSON.stringify(list());if(j!==past.at(-1)){past.push(j);if(past.length>100)past.shift();future=[]}},250);
+const restore=j=>{window.kaizokuDrawings=JSON.parse(j).map(d=>(d.pending&&(d.pending=false),d));sel=null;past[past.length-1]=JSON.stringify(list());save()};
+const scale=o=>chart.priceScale('right').applyOptions(o),options=()=>chart.priceScale('right').options();
+const top=text=>[...document.querySelectorAll('.kz-top button')].find(b=>b.textContent===text)?.click();
+const lineAtCursor=kind=>{if(!mouse||mouse.p===null||mouse.l===null)return;const t=toT(mouse.l);sel={kind,from:t,to:t,p1:mouse.p,p2:mouse.p,color:'#7ea6f4'};list().push(sel);save()};
+const snapshot=()=>{const a=document.createElement('a');a.href=chart.takeScreenshot().toDataURL('image/png');a.download='kaizoku-XAUUSD.png';a.click()};
+const help=document.createElement('pre');help.hidden=true;help.style.cssText='position:absolute;right:80px;top:10px;z-index:9;padding:12px 16px;background:#111a27;border:1px solid #34445d;border-radius:8px;color:#edf1f8;font-size:12px;line-height:1.7';
+help.textContent=`Alt+R  reset chart          Alt+G  go to date
+Alt+T  trend line           Alt+F  Fibonacci
+Alt+H  horizontal line      Alt+V  vertical line
+Alt+Shift+R  rectangle      Alt+S  save chart image
+Alt+L  log   Alt+P  percent   Alt+I  invert
+Alt+Enter  fullscreen       /  indicators
+Ctrl+Z  undo   Ctrl+Y  redo   Ctrl+C / Ctrl+V  copy drawing
+Ctrl+Alt+H  hide drawings   Delete  remove   Esc  cancel
+Arrows  move chart, or the selected drawing
+Shift+Down  play / pause    Shift+Right  step forward
+Number then Enter  timeframe (5, 15, 60...)
+Click chart first: Space play, . , step, B buy, S sell, X close`;host.append(help);
+addEventListener('keydown',e=>{
+  if(!host.getClientRects().length||!dialog.hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  const k=e.key.toLowerCase(),done=()=>{e.preventDefault();e.stopImmediatePropagation()};
+  const digit=/^(?:Digit|Numpad)(\d)$/.exec(e.code);
+  if(digit&&!e.altKey&&!e.ctrlKey&&!e.metaKey){done();typed=(typed+digit[1]).slice(-3);status.textContent='Timeframe: '+typed+' then Enter';clearTimeout(timer);timer=setTimeout(()=>{typed=''},3000);return}
+  if(typed&&e.key==='Enter'){done();const n=Number(typed);typed='';status.textContent='';top(n<60?'M'+n:'H'+n/60);return}
+  let run;
+  if(e.altKey&&e.shiftKey)run={r:()=>setTool('zone')}[k];
+  else if(e.ctrlKey&&e.altKey)run={h:()=>{const hide=list().some(d=>!d.hidden);for(const d of list())d.hidden=hide;sel=null;save()}}[k];
+  else if(e.altKey)run={r:kzReset,t:()=>setTool('trend'),f:()=>setTool('fib'),h:()=>lineAtCursor('hline'),v:()=>lineAtCursor('vertical'),
+    l:()=>scale({mode:options().mode===1?0:1}),p:()=>scale({mode:options().mode===2?0:2}),i:()=>scale({invertScale:!options().invertScale}),
+    s:snapshot,g:()=>document.querySelector('.kz-ws input[type="datetime-local"]')?.focus(),
+    enter:()=>document.fullscreenElement?document.exitFullscreen():document.querySelector('.kz-ws').requestFullscreen()}[k];
+  else if(e.ctrlKey||e.metaKey)run={
+    z:e.shiftKey?()=>{if(future.length){past.push(future.pop());restore(past.at(-1))}}:()=>{if(past.length>1){future.push(past.pop());restore(past.at(-1))}},
+    y:()=>{if(future.length){past.push(future.pop());restore(past.at(-1))}},
+    c:sel&&(()=>{copied=JSON.stringify(sel)}),
+    v:copied&&(()=>{const d=JSON.parse(copied);d.from=toT(toL(d.from)+5);d.to=toT(toL(d.to)+5);d.pending=false;list().push(d);sel=d;save()})}[k];
+  else if(e.shiftKey&&k==='arrowdown')run=()=>$('playreplay').click();
+  else if(e.shiftKey&&k==='arrowright')run=()=>$('stepreplay').click();
+  else if(sel&&!sel.lock&&k.startsWith('arrow'))run=()=>{const bars={arrowleft:-1,arrowright:1}[k]||0,up={arrowup:1,arrowdown:-1}[k]||0;
+    if(bars){sel.from=toT(toL(sel.from)+bars);sel.to=toT(toL(sel.to)+bars)}
+    else{const step=Math.abs(candles.coordinateToPrice(0)-candles.coordinateToPrice(2))*up;for(const key of ['p1','p2','entry','stop','target'])if(key in sel)sel[key]+=step}save()};
+  else if(k==='/')run=()=>top('Indicators');
+  else if(k==='?')run=()=>{help.hidden=!help.hidden};
+  else if(k==='escape'){help.hidden=true}
+  if(run){done();run()}
+},true);
 // Press, drag and release also draws, as well as two clicks
 let down=null;
 host.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}},true);
