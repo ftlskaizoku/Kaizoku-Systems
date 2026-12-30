@@ -13,34 +13,48 @@
     clearTimeout(el._hide);if(!bad)el._hide=setTimeout(()=>{el.style.display='none'},2200)};
   const keys=()=>Array.from({length:localStorage.length},(_,i)=>localStorage.key(i)).filter(k=>k&&k.startsWith(prefix));
   const snapshot=()=>Object.fromEntries(keys().map(k=>[k,localStorage.getItem(k)]));
-  let timer=null,chain=Promise.resolve(),dirty=false;
+  // A large workspace is split into parts. The head record is written last, so a failed save never leaves half a copy
+  const OWNER='kzsync-owner',DIRTY='kzsync-dirty',PART=1200000;
+  let timer=null,chain=Promise.resolve(),dirty=false,owner='',stamp='',oldParts=[];
+  const post=async(route,body)=>{const r=await fetch(endpoint+'/'+route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'settings',...body})});
+    if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Database save failed')};
   const flush=()=>{
     clearTimeout(timer);timer=null;if(!dirty)return chain;
-    const items=snapshot(),body=JSON.stringify({version:1,items});
-    if(body.length>3400000){announce('Workspace save is too large. Export a backup before adding more data.',true);return chain}
     dirty=false;
-    chain=chain.catch(()=>{}).then(async()=>{
-      const r=await fetch(endpoint+'/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind:'settings',id:recordId,data:{version:1,items}})});
-      if(!r.ok)throw Error((await r.json().catch(()=>({}))).error||'Database save failed');
+    chain=chain.then(async()=>{
+      const items=snapshot(),text=JSON.stringify(items),next=String(Date.now()),ids=[];
+      if(text.length>PART)for(let n=0;n*PART<text.length;n++){ids.push(recordId+'.'+next+'.'+n);await post('save',{id:ids[n],data:{text:text.slice(n*PART,(n+1)*PART)}})}
+      await post('save',{id:recordId,data:ids.length?{version:2,owner,stamp:next,parts:ids}:{version:1,owner,stamp:next,items}});
+      stamp=next;const stale=oldParts;oldParts=ids;
+      if(dirty)localStorage.setItem(DIRTY,stamp);else localStorage.removeItem(DIRTY);
+      for(const id of stale)await post('delete',{id}).catch(()=>{});
       announce('Workspace saved to your database');
-    }).catch(e=>{dirty=true;announce('Workspace database save failed: '+e.message,true)});
+    }).catch(e=>{dirty=true;announce('Workspace database save failed: '+e.message,true);clearTimeout(timer);timer=setTimeout(flush,15000)});
     return chain;
   };
-  const queue=()=>{dirty=true;clearTimeout(timer);timer=setTimeout(flush,650)};
+  const queue=()=>{dirty=true;localStorage.setItem(DIRTY,stamp||'none');clearTimeout(timer);timer=setTimeout(flush,650)};
   window.kzInitWorkspaceStorage=async()=>{
     let response;
     try{response=await fetch(endpoint+'?kind=settings',{cache:'no-store'})}catch{throw Error('Could not reach workspace storage')}
     if(!response.ok)throw Error('Could not load workspace storage ('+response.status+')');
-    const rows=await response.json(),saved=Array.isArray(rows)?rows.find(x=>x.id===recordId):null;
-    if(saved&&saved.data&&saved.data.version===1&&saved.data.items&&typeof saved.data.items==='object'){
+    const rows=await response.json(),find=id=>rows.find(x=>x.id===id),head=find(recordId)?.data;
+    let items=head?.items;
+    if(head?.parts){const texts=head.parts.map(id=>find(id)?.data.text);
+      if(texts.includes(undefined))throw Error('Saved workspace is incomplete. Restore it from a backup.');
+      items=JSON.parse(texts.join(''));oldParts=head.parts}
+    // Data left in this browser by another account is removed, never uploaded into this one
+    const local=localStorage.getItem(OWNER),foreign=local&&local!==head?.owner;
+    if(foreign){for(const k of keys())localStorage.removeItem(k);localStorage.removeItem(DIRTY)}
+    owner=head?.owner||crypto.randomUUID();stamp=head?.stamp||'';
+    // Changes that never reached the database (tab closed too soon) win, unless another device saved since
+    const unsent=localStorage.getItem(DIRTY)===(stamp||'none');
+    if(items&&!unsent){
       for(const k of keys())localStorage.removeItem(k);
-      for(const [k,v] of Object.entries(saved.data.items))if(k.startsWith(prefix)&&typeof v==='string')localStorage.setItem(k,v);
-      announce('Workspace loaded from your database');
-    }else{
-      const existing=snapshot();
-      if(Object.keys(existing).length){dirty=true;await flush();announce('Existing browser workspace copied to your database')}
-      else announce('Workspace storage connected');
+      for(const [k,v] of Object.entries(items))if(k.startsWith(prefix)&&typeof v==='string')localStorage.setItem(k,v);
+      localStorage.removeItem(DIRTY);announce('Workspace loaded from your database');
     }
+    localStorage.setItem(OWNER,owner);
+    if(!items||unsent||!head.owner){dirty=true;await flush()}
     const proto=Storage.prototype,set=proto.setItem,remove=proto.removeItem,clear=proto.clear;
     proto.setItem=function(k,v){set.call(this,k,v);if(this===localStorage&&String(k).startsWith(prefix))queue()};
     proto.removeItem=function(k){remove.call(this,k);if(this===localStorage&&String(k).startsWith(prefix))queue()};

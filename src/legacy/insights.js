@@ -18,7 +18,7 @@ function breakdown(closed,key){
   const groups={};
   closed.forEach(t=>(groups[key(t)||'Unknown']??=[]).push(t));
   const rows=Object.entries(groups).sort((a,b)=>sum(b[1])-sum(a[1])),max=Math.max(...rows.map(([,a])=>Math.abs(sum(a))))||1;
-  return rows.map(([name,a])=>{const n=sum(a),win=100*a.filter(t=>t.r>0).length/a.length;return `<div class="row"><span>${esc(name)}</span><div class="track"><i style="width:${100*Math.abs(n)/max}%;background:${n>=0?G:R}"></i></div><small>${fmt(n,1)}R, ${win.toFixed(0)}% of ${a.length}</small></div>`}).join('');
+  return rows.map(([name,a])=>{const n=sum(a),win=100*a.filter(t=>t.r>0).length/a.length;return `<details><summary class="row" style="cursor:pointer" title="Show these trades"><span>${esc(name)}</span><div class="track"><i style="width:${100*Math.abs(n)/max}%;background:${n>=0?G:R}"></i></div><small>${fmt(n,1)}R, ${win.toFixed(0)}% of ${a.length}</small></summary>${a.map(t=>`<div class="mut">${esc(String(t.date).replace('T',' '))} · ${esc(t.side)} · ${fmt(t.r)}R${t.notes?' · '+esc(t.notes.slice(0,60)):''}</div>`).join('')}</details>`}).join('');
 }
 function tradeUTC(t){const s=String(t.date||'');return new Date(/[zZ]|[+-]\d\d:\d\d$/.test(s)?s:s+'Z')}
 function hourGroup(t){const h=tradeUTC(t).getUTCHours();return `${String(Math.floor(h/4)*4).padStart(2,'0')}:00–${String(Math.floor(h/4)*4+3).padStart(2,'0')}:59 UTC`}
