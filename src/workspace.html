@@ -17,6 +17,7 @@
 <button data-tab="dashboard" class="active" aria-current="page" aria-label="Dashboard" title="Dashboard"><svg class="icon" aria-hidden="true"><use href="#i-mark"/></svg><span>Dashboard</span></button>
 <div class="nav-label">Workspace</div>
 <button data-tab="replay" aria-label="Gold replay" title="Gold replay"><svg class="icon" aria-hidden="true"><use href="#i-chart"/></svg><span>Gold replay</span></button>
+<button data-tab="backtests" aria-label="Backtest sessions" title="Backtest sessions"><svg class="icon" aria-hidden="true"><use href="#i-clock"/></svg><span>Backtest sessions</span></button>
 <button data-tab="appearance" aria-label="Chart indicators" title="Chart indicators"><svg class="icon" aria-hidden="true"><use href="#i-sliders"/></svg><span>Chart indicators</span></button>
 <div class="nav-label">Research</div>
 <button data-tab="journal" aria-label="Trade journal" title="Trade journal"><svg class="icon" aria-hidden="true"><use href="#i-book"/></svg><span>Trade journal</span></button>
@@ -25,7 +26,7 @@
 <button data-tab="system" aria-label="Workspace storage" title="Workspace storage"><svg class="icon" aria-hidden="true"><use href="#i-db"/></svg><span>Workspace storage</span></button>
 <button data-tab="setup" aria-label="TradingView setup" title="TradingView setup"><svg class="icon" aria-hidden="true"><use href="#i-link"/></svg><span>TradingView setup</span></button>
 </nav>
-<div class="sidebar-footer"><span class="local-indicator"></span><div><strong>Private workspace</strong><small>Workspace storage</small></div></div>
+<div class="sidebar-footer"><span class="local-indicator"></span><div><strong>Private workspace</strong><small id="whoami">Workspace storage</small></div></div>
 </aside>
 <div class="main-shell">
 <header class="topbar"><div class="breadcrumb"><span>Workspace</span><span class="crumb-divider">/</span><strong id="currentpage">Dashboard</strong></div>
@@ -48,7 +49,7 @@
 <div class="fields replay-fields"><label>Replay start (UTC)<input id="replaydate" type="datetime-local"></label>
 <label>Chart interval<select id="interval"><option value="1">M1</option><option value="5" selected>M5</option><option value="15">M15</option><option value="30">M30</option><option value="60">H1</option><option value="120">H2</option><option value="240">H4</option></select></label>
 <label>Playback speed<select id="speed"><option value="1000">1 step / second</option><option value="500">2 steps / second</option><option value="200">5 steps / second</option></select></label>
-<label>Assumed spread (price units)<input id="spread" type="number" min="0" step="any" value="0.30"></label></div>
+<label>Broker spread (0 = off)<input id="spread" type="number" min="0" step="any" value="0"></label></div>
 <p id="replaycoverage" class="mut" role="status">Checking saved candle coverage…</p>
 <div class="playback-row">
 <div class="actions"><button id="loadreplay" class="primary" disabled>Start backtesting</button><button id="playreplay">Play</button><button id="stepreplay">Step forward</button><button id="followreplay" aria-pressed="true">Following latest</button><button id="fullscreenchart">Fullscreen chart</button></div>
@@ -146,7 +147,7 @@
 <label>CSV file<input id="candlecsv" type="file" accept=".csv,text/csv"></label>
 <button id="importcandles" class="primary">Import candles</button><p id="csvstatus" class="mut" role="status"></p></details>
 <div class="trade"><h3>Manual TradingView backtesting</h3><p class="mut">Use TradingView Bar Replay with your own indicators, then record your results in the journal.</p><div class="actions"><a class="primary" href="https://www.tradingview.com/chart/?symbol=OANDA%3AXAUUSD" target="_blank" rel="noopener noreferrer">Open TradingView</a><button id="openmanualjournal">Record a trade</button></div></div>
-<hr><h3>Saved sessions and layouts</h3>
+<hr><h3>Saved chart snapshots and layouts</h3>
 <label>Snapshot name<input id="snapshotname" placeholder="London replay review"></label>
 <div class="actions"><button id="savesession">Save session</button><button id="savelayout">Save layout</button></div>
 <div id="saveditems"></div>
@@ -159,7 +160,8 @@
 <div class="fields"><label>First UTC date<input id="runfirst" type="date" value="2021-01-04"></label><label>Last UTC date<input id="runlast" type="date" value="2021-01-12"></label></div>
 <button id="runtest">Run and save test</button><div id="runitems"></div>
 </article></section>
-<section id="journal" class="tab" hidden><div class="layout"><article><h2 id="formtitle">Record a trade</h2><p class="mut">Enter your own TradingView replay results and observations. Screenshots are optional.</p><form id="tradeform">
+<section id="backtests" class="tab" hidden></section>
+<section id="journal" class="tab" hidden><div id="journal-view"></div><div class="layout"><article><h2 id="formtitle">Record a trade</h2><p class="mut">Enter your own TradingView replay results and observations. Screenshots are optional.</p><form id="tradeform">
 <div class="fields">
 <label>Date and time<input type="datetime-local" name="date" required></label>
 <label>Symbol<input name="symbol" value="XAUUSD" required></label>

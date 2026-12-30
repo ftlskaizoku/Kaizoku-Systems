@@ -59,6 +59,7 @@
     proto.setItem=function(k,v){set.call(this,k,v);if(this===localStorage&&String(k).startsWith(prefix))queue()};
     proto.removeItem=function(k){remove.call(this,k);if(this===localStorage&&String(k).startsWith(prefix))queue()};
     proto.clear=function(){const had=this===localStorage&&keys().length>0;clear.call(this);if(had)queue()};
+    window.kzFlushStorage=flush;
     window.addEventListener('online',()=>{if(dirty)flush()});
   };
 })();

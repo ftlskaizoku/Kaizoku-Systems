@@ -1,5 +1,7 @@
 const settingKeys=['rdrstart','rdrend','adrstart','adrend','odrstart','odrend','asiastart','asiaend','asiadeviations','asiadeviationmult','showdrmid','showidrmid','showrangeopen'];
 const boolSettingKeys=new Set(['asiadeviations','showdrmid','showidrmid','showrangeopen']);
+// Each backtest session keeps its own saved replay position
+const activeSnapshot=localStorage.getItem('kaizoku-backtest')?'active.'+localStorage.getItem('kaizoku-backtest'):'active';
 let saveChain=Promise.resolve(),saveTimer=null,records=[],restoring=false;
 const systemMessage=t=>{$('systemstatus').textContent=t};
 async function systemSave(kind,id,data){return post('/api/system/save',{kind,id,data})}
@@ -13,7 +15,7 @@ function queueSnapshot(){
   clearTimeout(saveTimer);
   saveTimer=setTimeout(()=>{
     const data=snapshot();
-    saveChain=saveChain.catch(()=>{}).then(()=>systemSave('sessions','active',data))
+    saveChain=saveChain.catch(()=>{}).then(()=>systemSave('sessions',activeSnapshot,data))
       .catch(e=>systemMessage('Autosave failed: '+e.message));
   },1200);
 }
@@ -52,7 +54,6 @@ async function restoreSnapshot(s){
     }
     position=null;setDataFrame(frame);applySettings(s.settings);
     if(['1','5','15','60'].includes(s.interval)&&!(frame===5&&s.interval==='1'))$('interval').value=s.interval;
-    if(Number(s.spread)>=0)$('spread').value=s.spread;
     drawings=(s.drawings||[]).filter(d=>Number.isFinite(d.price)&&d.price>0);
     position=s.position||null;minuteBars=data;cursor=s.cursor??null;
     if(typeof restoreCoach==='function')restoreCoach(s.coach);
@@ -70,8 +71,8 @@ async function reloadSystem(){
   const strategy=$('strategyitems');strategy.replaceChildren();
   const runs=$('runitems');runs.replaceChildren();
   for(const r of records){
-    if(r.kind==='reviews')continue;
-    if(r.kind==='sessions'&&r.id==='active')continue;
+    if(r.kind==='reviews'||r.kind==='backtests')continue;
+    if(r.kind==='sessions'&&String(r.id).startsWith('active'))continue;
     const box=document.createElement('div');box.className='trade';
     const title=document.createElement('b');title.textContent=r.data.name||r.kind;box.append(title);
     const meta=document.createElement('p');meta.className='mut';meta.textContent=r.kind+' · '+r.updated;box.append(meta);
@@ -199,8 +200,8 @@ async function initializeSystem(){
     await reloadSystem();
     const settings=records.find(r=>r.kind==='settings'&&r.id==='indicators');
     if(settings)applySettings(settings.data);
-    const active=records.find(r=>r.kind==='sessions'&&r.id==='active');
+    const active=records.find(r=>r.kind==='sessions'&&r.id===activeSnapshot);
     if(active)await restoreSnapshot(active.data);
   }catch(e){systemMessage('Storage: '+e.message)}
 }
-initializeSystem();
+window.kzSystemReady=initializeSystem();

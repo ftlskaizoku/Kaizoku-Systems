@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
-import { isAuthenticated, sameOrigin, scope } from '@/lib/auth';
+import { COOKIE, isAuthenticated, sameOrigin, scope } from '@/lib/auth';
 import { query } from '@/lib/db.mjs';
 import { importDay } from '@/lib/history';
 import { s3Configured } from '@/lib/dukascopy-s3';
@@ -10,8 +10,8 @@ import { freeGoldYear } from '@/lib/free-history';
 import { exportWorkspace } from '@/lib/backup';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
-const kinds=['sessions','settings','strategies','layouts','runs','reviews'];
-const fields=['date','symbol','session','side','setup','asia','dr','retest','zmb','structure','zone','confluence','open10','pattern','entryPrice','stopPrice','targetPrice','exitPrice','result','notes','image','tags','shots'];
+const kinds=['backtests','sessions','settings','strategies','layouts','runs','reviews'];
+const fields=['date','symbol','session','side','setup','asia','dr','retest','zmb','structure','zone','confluence','open10','pattern','entryPrice','stopPrice','targetPrice','exitPrice','result','notes','image','tags','shots','backtest','exitDate','exitReason','lots','pnl'];
 const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
 function trade(row:Record<string,unknown>){
   if(!row||typeof row!=='object')throw Error('Invalid trade');
@@ -38,6 +38,11 @@ export async function GET(req:NextRequest,ctx:{params:Promise<{path:string[]}>})
   const route=(await ctx.params).path.join('/'),p=req.nextUrl.searchParams;
   try{
     const s=await scope();
+    if(route==='me'){
+      const token=req.cookies.get(COOKIE)?.value||'';let email='';
+      if(token.startsWith('v2.'))email=JSON.parse(Buffer.from(token.split('.')[1],'base64url').toString('utf8')).email;
+      return json({email,friend:!!s});
+    }
     if(route==='indicator')return new Response(await readFile(path.join(process.cwd(),'src/legacy/dr_idr_fxreplay.pine'),'utf8'),{headers:{'Content-Type':'text/plain; charset=utf-8'}});
     if(route==='system'){
       const kind=p.get('kind');if(kind&&!kinds.includes(kind))return json({error:'Invalid kind'},400);
@@ -102,6 +107,13 @@ export async function POST(req:NextRequest,ctx:{params:Promise<{path:string[]}>}
     if(route==='system/delete'){
       if(!kinds.includes(data.kind))throw Error('Invalid kind');
       await query('DELETE FROM workspace_records WHERE kind=$1 AND id=$2',[data.kind,key(s,String(data.id))]);return json({ok:true});
+    }
+    if(route==='reset'){
+      if(data.confirm!=='DELETE')throw Error('Type DELETE to confirm');
+      const mine=own(s,1);
+      await query('DELETE FROM trades WHERE '+mine.sql,[mine.value]);
+      await query("DELETE FROM workspace_records WHERE (kind='reviews' OR kind='runs' OR (kind='sessions' AND (id LIKE $1 OR id LIKE $2))"+(data.sessions===true?" OR kind='backtests'":'')+') AND '+own(s,3).sql,[s+'active',s+'active.%',mine.value]);
+      return json({ok:true});
     }
     if(route==='save')return json({id:await saveTrade(data,s)});
     if(route==='delete'){await query('DELETE FROM trades WHERE id=$1',[key(s,String(data.id))]);return json({ok:true})}

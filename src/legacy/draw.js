@@ -40,22 +40,67 @@ const field=(label,type,key,fallback,options)=>{const w=document.createElement('
 for(const [id,label] of [['ray','Ray'],['ruler','Ruler'],['parallel','Parallel channel']]){const n=document.createElement('button');n.type='button';n.dataset.tool=id;n.textContent=label;n.setAttribute('aria-pressed','false');bar.insertBefore(n,tb)}
 const controls=[field('Lock','checkbox','lock',false),field('Text','text','text',''),field('','select','dash','solid',['solid','dashed','dotted']),field('Width','select','width',2,[1,2,3,4]),field('Fill','range','alpha',.18),field('Color','color','color','#d6a5ef')];
 const dialog=document.createElement('div');dialog.hidden=true;dialog.style.cssText='position:fixed;inset:0;z-index:120;display:grid;place-items:center;background:#0009;padding:16px';
-const settingsBox=document.createElement('section');settingsBox.style.cssText='width:min(360px,100%);padding:18px;background:#111a27;border:1px solid #34445d;border-radius:12px;box-shadow:0 20px 60px #0009';
-const settingsTitle=document.createElement('h3');settingsTitle.textContent='Drawing settings';settingsTitle.style.margin='0 0 12px';
-const settingsFields=document.createElement('div');settingsFields.style.cssText='display:grid;gap:10px';
-const makeSetting=(label,type,value,opts={})=>{const row=document.createElement('label');row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px;color:#dce6f3;font-size:13px';row.append(document.createTextNode(label));const input=document.createElement(type==='select'?'select':'input');if(type==='select')for(const v of opts.choices)input.add(new Option(v,v));else input.type=type;input.style.cssText='max-width:170px;margin:0';if(type==='checkbox')input.checked=!!value;else input.value=String(value??'');if(opts.min!==undefined)input.min=String(opts.min);if(opts.max!==undefined)input.max=String(opts.max);if(opts.step!==undefined)input.step=String(opts.step);row.append(input);settingsFields.append(row);return input};
-const settingColor=makeSetting('Line color','color','#e8b96b'),settingWidth=makeSetting('Line width','number',2,{min:1,max:4,step:1}),settingDash=makeSetting('Line style','select','solid',{choices:['solid','dashed','dotted']}),settingFill=makeSetting('Fill opacity','number',18,{min:0,max:100,step:1}),settingLocked=makeSetting('Lock drawing','checkbox',false);
-const prices=['entry','stop','target'].map(k=>[k,makeSetting(k[0].toUpperCase()+k.slice(1)+' price','number','',{step:.01})]);
+const settingsBox=document.createElement('section');settingsBox.style.cssText='width:min(420px,100%);max-height:90vh;overflow:auto;padding:18px;background:#111a27;border:1px solid #34445d;border-radius:12px;box-shadow:0 20px 60px #0009';
+const settingsTitle=document.createElement('h3');settingsTitle.style.margin='0 0 12px';
+const settingsFields=document.createElement('div');settingsFields.style.cssText='display:grid;gap:8px';
+// [property, label, type, default, choices, kinds it applies to]
+const FILLS=['zone','ruler','position'];
+const STYLE=[
+  ['color','Line colour','color','#d6a5ef',null,d=>d.kind!=='position'&&d.kind!=='text'],
+  ['width','Line width','select',2,[1,2,3,4],d=>d.kind!=='text'],
+  ['dash','Line style','select','solid',['solid','dashed','dotted'],d=>d.kind!=='text'],
+  ['fill','Fill colour','color','',null,d=>d.kind==='zone'||d.kind==='ruler'],
+  ['profitColor','Target colour','color','#58d4b8',null,d=>d.kind==='position'],
+  ['lossColor','Stop colour','color','#ef8495',null,d=>d.kind==='position'],
+  ['alpha','Fill opacity %','number',18,null,d=>FILLS.includes(d.kind)],
+  ['text','Text','textarea','',null,()=>true],
+  ['textColor','Text colour','color','',null,()=>true],
+  ['textSize','Text size','select',12,[10,12,14,16,20,24,28],()=>true],
+  ['halign','Text across','select','left',['left','center','right'],()=>true],
+  ['valign','Text up / down','select','top',['top','middle','bottom'],()=>true],
+  ['bold','Bold','checkbox',false,null,()=>true],
+  ['italic','Italic','checkbox',false,null,()=>true],
+  ['lock','Lock drawing','checkbox',false,null,()=>true]
+];
+const inputs={};
+const row=(label,input)=>{const r=document.createElement('label');r.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0;color:#dce6f3;font-size:13px';r.append(label,input);settingsFields.append(r);return r};
+for(const [key,label,type,,choices] of STYLE){const i=document.createElement(type==='select'?'select':type==='textarea'?'textarea':'input');
+  if(type==='select')for(const v of choices)i.add(new Option(v,v));else if(type!=='textarea')i.type=type;
+  if(type==='textarea')i.rows=2;i.style.cssText='margin:0;'+(type==='checkbox'?'width:auto':'width:180px');inputs[key]={i,r:row(label,i)}}
+const prices=['entry','stop','target'].map(k=>{const i=document.createElement('input');i.type='number';i.step='any';i.style.cssText='margin:0;width:180px';return [k,i,row(k[0].toUpperCase()+k.slice(1)+' price',i)]});
+const DEFAULTS='kaizoku-drawing-defaults';
+const defaults=()=>{try{return JSON.parse(localStorage.getItem(DEFAULTS))||{}}catch{return {}}};
+const asDefault=document.createElement('input');asDefault.type='checkbox';asDefault.style.cssText='width:auto;margin:0';row('Use this style for new drawings of this tool',asDefault);
 const settingActions=document.createElement('div');settingActions.style.cssText='display:flex;justify-content:flex-end;gap:8px;margin-top:16px';
 const cancelSettings=document.createElement('button');cancelSettings.type='button';cancelSettings.textContent='Cancel';
 const saveSettings=document.createElement('button');saveSettings.type='button';saveSettings.textContent='Save settings';settingActions.append(cancelSettings,saveSettings);
 settingsBox.append(settingsTitle,settingsFields,settingActions);dialog.append(settingsBox);document.body.append(dialog);
 const closeSettings=()=>{dialog.hidden=true};cancelSettings.onclick=closeSettings;dialog.onclick=e=>{if(e.target===dialog)closeSettings()};
-window.kzDrawingSettings=index=>{const d=list()[index];if(!d)return false;sel=d;settingsTitle.textContent=(d.text||d.kind)+' settings';settingColor.value=/^#[\da-f]{6}$/i.test(d.color||'')?d.color:'#e8b96b';settingWidth.value=String(d.width||2);settingDash.value=d.dash||'solid';settingFill.value=String(Math.round((d.alpha??.18)*100));settingLocked.checked=!!d.lock;for(const [k,i] of prices){i.parentElement.style.display=d.kind==='position'?'flex':'none';i.value=d[k]?.toFixed(2)??''}dialog.hidden=false;return true};
-saveSettings.onclick=()=>{if(!sel)return closeSettings();sel.color=settingColor.value;sel.width=Math.max(1,Math.min(4,Number(settingWidth.value)||2));sel.dash=['solid','dashed','dotted'].includes(settingDash.value)?settingDash.value:'solid';sel.alpha=Math.max(0,Math.min(1,Number(settingFill.value)||0));sel.lock=settingLocked.checked;if(sel.kind==='position')for(const [k,i] of prices)if(Number(i.value)>0)sel[k]=Number(i.value);save();closeSettings()};
+const fallbackFor=(d,key,fallback)=>key==='fill'||key==='textColor'?d.color||'#d6a5ef':key==='alpha'?Math.round((d.alpha??.18)*100):d[key]??fallback;
+window.kzDrawingSettings=index=>{const d=list()[index];if(!d)return false;sel=d;settingsTitle.textContent=({hline:'Level',vertical:'Vertical line',trend:'Trend line',ray:'Ray',parallel:'Parallel channel',zone:'Rectangle',fib:'Fibonacci',position:'Position',text:'Text',ruler:'Ruler'}[d.kind]||'Drawing')+' settings';
+  for(const [key,,type,fallback,,applies] of STYLE){const {i,r}=inputs[key];r.style.display=applies(d)?'flex':'none';
+    const v=key==='alpha'?Math.round((d.alpha??.18)*100):d[key]??fallbackFor(d,key,fallback);
+    if(type==='checkbox')i.checked=!!v;else i.value=v;
+    i.dataset.touched='';i.oninput=()=>{i.dataset.touched='1'}}
+  asDefault.checked=false;
+  for(const [k,i,r] of prices){r.style.display=d.kind==='position'?'flex':'none';i.value=d[k]?.toFixed(2)??''}dialog.hidden=false;return true};
+saveSettings.onclick=()=>{if(!sel)return closeSettings();const style={};
+  for(const [key,,type,,,applies] of STYLE){if(!applies(sel))continue;const {i}=inputs[key];
+    // Fill and text colour follow the line colour until they are changed themselves
+    if((key==='fill'||key==='textColor')&&sel[key]===undefined&&!i.dataset.touched)continue;
+    const v=type==='checkbox'?i.checked:key==='alpha'?Math.max(0,Math.min(1,(Number(i.value)||0)/100)):key==='width'||key==='textSize'?Number(i.value):i.value;
+    sel[key]=v;if(key!=='text'&&key!=='lock')style[key]=v}
+  if(sel.kind==='position')for(const [k,i] of prices)if(Number(i.value)>0)sel[k]=Number(i.value);
+  if(asDefault.checked){try{localStorage.setItem(DEFAULTS,JSON.stringify({...defaults(),[sel.kind]:style}))}catch{}}
+  shown=null;save();window.renderChartBoxes?.();closeSettings()};
+action('Style',()=>window.kzDrawingSettings(list().indexOf(sel)));
+// New drawings start with the saved style of their tool
+const styled=new WeakSet(list());
+function applyDefaults(){const all=defaults();for(const d of list())if(!styled.has(d)){styled.add(d);if(d.isNew){delete d.isNew;Object.assign(d,all[d.kind]||{});save()}}}
+const add=d=>{d.isNew=true;list().push(d);applyDefaults()};
 function sync(){const pos=sel?.kind==='position';
   menu.style.display=sel?'flex':'none';if(!sel){shown=null;return}
-  for(const b of menu.querySelectorAll('button'))if(b.textContent!=='Delete'){b.hidden=!pos;if(/^(Pending|Cancel) order$/.test(b.textContent))b.textContent=sel.pending?'Cancel order':'Pending order'}
+  for(const b of menu.querySelectorAll('button'))if(b.textContent!=='Delete'&&b.textContent!=='Style'){b.hidden=!pos;if(/^(Pending|Cancel) order$/.test(b.textContent))b.textContent=sel.pending?'Cancel order':'Pending order'}
   if(shown===sel)return;shown=sel;
   for(const c of controls){const v=sel[c.key]??c.fallback;c.w.style.display=(pos&&c.key!=='lock')||(c.key==='alpha'&&!['zone','ruler'].includes(sel.kind))?'none':'flex';if(c.type==='checkbox')c.i.checked=v;else c.i.value=v}}
 const baseCheck=checkBar;
@@ -77,7 +122,7 @@ checkBar=async b=>{
 const handles=d=>d.kind==='text'?[]:d.kind==='position'?[['entry',X(d.from),Y(d.entry)],['stop',X(d.from),Y(d.stop)],['target',X(d.from),Y(d.target)],['end',X(d.to),Y(d.entry)]]:d.kind==='hline'||d.kind==='vertical'?[]:d.kind==='parallel'?[['a',X(d.from),Y(d.p1)],['b',X(d.to),Y(d.p2)],['offset',X(toT((toL(d.from)+toL(d.to))/2)),Y((d.p1+d.p2)/2+(d.offset||0))]]:[['a',X(d.from),Y(d.p1)],['b',X(d.to),Y(d.p2)]];
 const segmentDistance=(x,y,ax,ay,bx,by)=>{const dx=bx-ax,dy=by-ay,k=Math.max(0,Math.min(1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-k*dx,y-ay-k*dy)};
 const hit=(d,x,y)=>{
-  if(d.kind==='text')return Math.abs(x-X(d.from)-30)<34&&Math.abs(y-Y(d.p1)+4)<10;
+  if(d.kind==='text'){const b=textBox.get(d);return !!b&&x>=b.x-4&&x<=b.x+b.w+4&&y>=b.y-4&&y<=b.y+b.h+4}
   if(d.kind==='hline')return Math.abs(y-Y(d.p1))<6;
   if(d.kind==='vertical')return Math.abs(x-X(d.from))<6;
   if(d.kind==='trend'||d.kind==='ray'){const ax=X(d.from),ay=Y(d.p1),dx=X(d.to)-ax,dy=Y(d.p2)-ay,k=Math.max(0,Math.min(d.kind==='ray'?1e4:1,((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));return Math.hypot(x-ax-k*dx,y-ay-k*dy)<6}
@@ -105,16 +150,16 @@ host.addEventListener('pointerdown',e=>{
   if(tool==='select'){const h=at(q.x,q.y);sel=h?h.d:null;if(h){e.preventDefault();e.stopPropagation();if(!h.d.lock)drag={...h,q,orig:{...h.d}}}return}
   e.preventDefault();e.stopPropagation();const t=toT(q.l),color={zone:'#e8b96b',fib:'#e8b96b',hline:'#7ea6f4'}[tool]||'#d6a5ef';
   if(tool==='long'||tool==='short'){const dir=tool==='long'?1:-1,risk=Math.abs(candles.coordinateToPrice(q.y+45)-q.p);
-    sel={kind:'position',side:dir>0?'Long':'Short',entry:q.p,stop:q.p-dir*risk,target:q.p+dir*2*risk,from:t,to:toT(q.l+25)};list().push(sel)}
-  else if(tool==='text'){sel={kind:'text',from:t,to:t,p1:q.p,p2:q.p,color:'#edf1f8',text:'Text'};list().push(sel)}
-  else if(tool==='hline'||tool==='vline'){sel={kind:tool==='vline'?'vertical':'hline',from:t,to:t,p1:q.p,p2:q.p,color};list().push(sel)}
+    sel={kind:'position',side:dir>0?'Long':'Short',entry:q.p,stop:q.p-dir*risk,target:q.p+dir*2*risk,from:t,to:toT(q.l+25)};add(sel)}
+  else if(tool==='text'){sel={kind:'text',from:t,to:t,p1:q.p,p2:q.p,color:'#edf1f8',text:'Text'};add(sel)}
+  else if(tool==='hline'||tool==='vline'){sel={kind:tool==='vline'?'vertical':'hline',from:t,to:t,p1:q.p,p2:q.p,color};add(sel)}
   else if(tool==='parallel'){
     if(!draft){draft={kind:'parallel',from:t,to:t,p1:q.p,p2:q.p,offset:0,phase:1,color};return}
     if(draft.phase===1){draft.to=t;draft.p2=q.p;draft.phase=2;return}
-    const ratio=(q.l-toL(draft.from))/(toL(draft.to)-toL(draft.from)||1);draft.offset=q.p-(draft.p1+(draft.p2-draft.p1)*ratio);delete draft.phase;sel={...draft};list().push(sel)
+    const ratio=(q.l-toL(draft.from))/(toL(draft.to)-toL(draft.from)||1);draft.offset=q.p-(draft.p1+(draft.p2-draft.p1)*ratio);delete draft.phase;sel={...draft};add(sel)
   }
   else if(!draft){draft={kind:tool,from:t,to:t,p1:q.p,p2:q.p,color};return}
-  else{sel={...draft,to:t,p2:q.p};list().push(sel)}
+  else{sel={...draft,to:t,p2:q.p};add(sel)}
   save();setTool('select')},true);
 addEventListener('pointermove',e=>{
   const q=point(e);if(q.l===null||q.p===null)return;
@@ -126,29 +171,49 @@ addEventListener('pointermove',e=>{
   else{d.from=toT(toL(o.from)+dl);d.to=toT(toL(o.to)+dl);for(const k of ['p1','p2','entry','stop','target'])if(k in o)d[k]=o[k]+dp}});
 addEventListener('pointerup',()=>{if(drag){drag=null;save()}});
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='Escape')setTool('select');if(e.key==='Delete'||e.key==='Backspace')remove()});
+const textBox=new WeakMap();
+function label(g,d,w,h,color){
+  const size=d.textSize||12,lines=String(d.text).split('\n'),lineHeight=size*1.25,height=lines.length*lineHeight;
+  g.save();g.font=`${d.italic?'italic ':''}${d.bold?'bold ':''}${size}px sans-serif`;g.fillStyle=d.textColor||color;g.textBaseline='top';
+  const across=d.halign||'left',updown=d.valign||'top';
+  let xa,xb,ya,yb;
+  if(d.kind==='hline'){xa=4;xb=w-60;ya=yb=Y(d.p1)}
+  else if(d.kind==='vertical'){xa=xb=X(d.from);ya=4;yb=h-4}
+  else if(d.kind==='text'){xa=xb=X(d.from);ya=yb=Y(d.p1)}
+  else{const ys=(d.kind==='position'?[d.stop,d.target]:d.kind==='parallel'?[d.p1,d.p2,d.p1+(d.offset||0),d.p2+(d.offset||0)]:[d.p1,d.p2]).map(Y);
+    xa=Math.min(X(d.from),X(d.to));xb=Math.max(X(d.from),X(d.to));ya=Math.min(...ys);yb=Math.max(...ys)}
+  const x=across==='left'?xa+4:across==='right'?xb-4:(xa+xb)/2;g.textAlign=across;
+  let y;
+  if(d.kind==='vertical')y=updown==='top'?ya:updown==='bottom'?yb-height:(ya+yb-height)/2;
+  else y=updown==='top'?ya-height-3:updown==='bottom'?yb+4:(ya+yb-height)/2;
+  lines.forEach((t,i)=>g.fillText(t,x,y+i*lineHeight));
+  const wide=Math.max(...lines.map(t=>g.measureText(t).width));
+  textBox.set(d,{x:across==='left'?x:across==='right'?x-wide:x-wide/2,y,w:wide,h:height});
+  g.restore();
+}
 function render(g,w,h){
   g.font='11px sans-serif';
   if(!data().length)return;
-  let width=1.5,dash=[],alpha=.18;
+  let width=1.5,dash=[],alpha=.18,fillColor='';
   const line=(a,b,c,d,color)=>{g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()};
-  const box=(x1,y1,x2,y2,color)=>{g.save();g.globalAlpha=alpha;g.fillStyle=color;g.fillRect(x1,y1,x2-x1,y2-y1);g.restore();g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.strokeRect(x1,y1,x2-x1,y2-y1)};
+  const box=(x1,y1,x2,y2,color)=>{g.save();g.globalAlpha=alpha;g.fillStyle=fillColor||color;g.fillRect(x1,y1,x2-x1,y2-y1);g.restore();g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.strokeRect(x1,y1,x2-x1,y2-y1)};
   for(const d of [...list().filter(x=>!x.hidden),...(draft?[draft]:[])]){
     const x1=X(d.from),x2=X(d.to),c=d.color||'#e8b96b';
-    width=d.width||1.5;dash=d.dash==='dashed'?[6,4]:d.dash==='dotted'?[2,3]:[];alpha=d.alpha??.18;g.setLineDash([]);
+    width=d.width||1.5;dash=d.dash==='dashed'?[6,4]:d.dash==='dotted'?[2,3]:[];alpha=d.alpha??.18;fillColor=d.fill||'';g.setLineDash([]);
     if(d.kind==='vertical')line(x1,0,x1,h,c);
-    else if(d.kind==='hline'){line(0,Y(d.p1),w,Y(d.p1),c);g.fillStyle=c;g.fillText(d.p1.toFixed(2),w-52,Y(d.p1)-4)}
+    else if(d.kind==='hline'){line(0,Y(d.p1),w,Y(d.p1),c);g.fillStyle=d.textColor||c;g.fillText(d.p1.toFixed(2),w-52,Y(d.p1)-4)}
     else if(d.kind==='trend')line(x1,Y(d.p1),x2,Y(d.p2),c);
     else if(d.kind==='parallel'){const off=d.offset||0;line(x1,Y(d.p1),x2,Y(d.p2),c);line(x1,Y(d.p1+off),x2,Y(d.p2+off),c);line(x1,Y(d.p1),x1,Y(d.p1+off),c);line(x2,Y(d.p2),x2,Y(d.p2+off),c)}
     else if(d.kind==='ray'){const y1=Y(d.p1),dx=x2-x1,y2=Y(d.p2),k=dx?Math.max(1,(dx>0?w-x1:-x1)/dx):1;line(x1,y1,x1+dx*k,y1+(y2-y1)*k,c)}
     else if(d.kind==='ruler'){const diff=d.p2-d.p1;box(x1,Y(d.p1),x2,Y(d.p2),c);line(x1,Y(d.p1),x2,Y(d.p2),c);g.fillStyle='#edf1f8';g.fillText(`${diff>=0?'+':''}${diff.toFixed(2)} (${(diff/d.p1*100).toFixed(2)}%)  ${Math.round(toL(d.to)-toL(d.from))} bars`,Math.min(x1,x2)+4,Math.min(Y(d.p1),Y(d.p2))-5)}
     else if(d.kind==='zone')box(x1,Y(d.p1),x2,Y(d.p2),c);
     else if(d.kind==='fib')for(const k of [0,.236,.382,.5,.618,.786,1]){const v=d.p2+(d.p1-d.p2)*k;line(x1,Y(v),x2,Y(v),c);g.fillStyle=c;g.fillText(k+'  '+v.toFixed(2),Math.min(x1,x2),Y(v)-3)}
-    else if(d.kind==='position'){box(x1,Y(d.entry),x2,Y(d.stop),'#ef8495');box(x1,Y(d.entry),x2,Y(d.target),'#58d4b8');const rr=Math.abs((d.target-d.entry)/(d.entry-d.stop)).toFixed(2),mid=(x1+x2)/2;
+    else if(d.kind==='position'){box(x1,Y(d.entry),x2,Y(d.stop),d.lossColor||'#ef8495');box(x1,Y(d.entry),x2,Y(d.target),d.profitColor||'#58d4b8');const rr=Math.abs((d.target-d.entry)/(d.entry-d.stop)).toFixed(2),mid=(x1+x2)/2;
       const pill=(text,y,bg)=>{const t=g.measureText(text).width+12;g.fillStyle=bg;g.fillRect(mid-t/2,y-9,t,18);g.fillStyle='#fff';g.textAlign='center';g.fillText(text,mid,y+4);g.textAlign='left'};
       const gap=p=>`${Math.abs(p-d.entry).toFixed(2)} (${(Math.abs(p-d.entry)/d.entry*100).toFixed(2)}%)`,up=d.side==='Long'?-12:12;
-      if(d===sel){pill('Target '+d.target.toFixed(2)+'  '+gap(d.target),Y(d.target)+up,'#167d69');pill('Stop '+d.stop.toFixed(2)+'  '+gap(d.stop),Y(d.stop)-up,'#a8364b')}
+      if(d===sel){pill('Target '+d.target.toFixed(2)+'  '+gap(d.target),Y(d.target)+up,d.profitColor||'#167d69');pill('Stop '+d.stop.toFixed(2)+'  '+gap(d.stop),Y(d.stop)-up,d.lossColor||'#a8364b')}
       pill(`${d.pending?'PENDING  ':''}R:R ${rr}`,Y(d.entry),'#273247');const cash=d===sel?money(d).trim():'';if(cash)pill(cash,Y(d.entry)+19,'#1b2433')}
-    if(d.text){g.fillStyle=c;g.font='12px sans-serif';g.fillText(d.text,d.kind==='hline'?8:d.kind==='text'?x1:Math.min(x1,x2)+4,Y(d.p1??d.entry)-(d.kind==='text'?0:6));g.font='11px sans-serif'}
+    if(d.text)label(g,d,w,h,c);
   }
   g.setLineDash([]);
   if(sel){for(const [,x,y] of handles(sel)){g.fillStyle='#fff';g.beginPath();g.arc(x,y,4,0,7);g.fill()}}
@@ -169,7 +234,7 @@ setInterval(()=>{if(drag)return;const j=JSON.stringify(list());if(j!==past.at(-1
 const restore=j=>{window.kaizokuDrawings=JSON.parse(j).map(d=>(d.pending&&(d.pending=false),d));sel=null;past[past.length-1]=JSON.stringify(list());save()};
 const scale=o=>chart.priceScale('right').applyOptions(o),options=()=>chart.priceScale('right').options();
 const top=text=>[...document.querySelectorAll('.kz-top button')].find(b=>b.textContent===text)?.click();
-const lineAtCursor=kind=>{if(!mouse||mouse.p===null||mouse.l===null)return;const t=toT(mouse.l);sel={kind,from:t,to:t,p1:mouse.p,p2:mouse.p,color:'#7ea6f4'};list().push(sel);save()};
+const lineAtCursor=kind=>{if(!mouse||mouse.p===null||mouse.l===null)return;const t=toT(mouse.l);sel={kind,from:t,to:t,p1:mouse.p,p2:mouse.p,color:'#7ea6f4'};add(sel);save()};
 const snapshot=()=>{const a=document.createElement('a');a.href=chart.takeScreenshot().toDataURL('image/png');a.download='kaizoku-XAUUSD.png';a.click()};
 const help=document.createElement('pre');help.hidden=true;help.style.cssText='position:absolute;right:80px;top:10px;z-index:9;padding:12px 16px;background:#111a27;border:1px solid #34445d;border-radius:8px;color:#edf1f8;font-size:12px;line-height:1.7';
 help.textContent=`Alt+R  reset chart          Alt+G  go to date
@@ -215,6 +280,6 @@ addEventListener('keydown',e=>{
 // Press, drag and release also draws, as well as two clicks
 let down=null;
 host.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}},true);
-addEventListener('pointerup',e=>{if(draft&&!draft.phase&&down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>8){sel={...draft};list().push(sel);save();setTool('select')}down=null});
+addEventListener('pointerup',e=>{if(draft&&!draft.phase&&down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>8){sel={...draft};add(sel);save();setTool('select')}down=null});
 host.addEventListener('dblclick',e=>{if(e.target.closest('button'))return;const q=point(e),h=data().length&&at(q.x,q.y);if(h){e.stopPropagation();window.kzDrawingSettings(list().indexOf(h.d))}},true);
 })();

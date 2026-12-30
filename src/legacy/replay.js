@@ -23,6 +23,9 @@ function setDataFrame(frame){
   historyStatus();return true;
 }
 let activeDataFrame=5;
+// The open backtest session (if any) limits the replay to its own date range
+function backtest(){try{return JSON.parse(localStorage.getItem('kaizoku-backtest-def'))}catch{return null}}
+const backtestEnd=()=>{const b=backtest();return b?Date.parse(b.end+'T00:00:00Z')/1000+86400:Infinity};
 $('interval').querySelector('[value="1"]').disabled=true;
 $('dataframe').onchange=()=>setDataFrame(dataFrame());
 let rangeSettings={rdrstart:'09:30',rdrend:'10:30',adrstart:'19:30',adrend:'20:30',odrstart:'03:00',odrend:'04:00',asiastart:'19:00',asiaend:'00:01',asiadeviations:'false',asiadeviationmult:'2',showdrmid:'true',showidrmid:'true',showrangeopen:'true'};
@@ -319,7 +322,7 @@ function replenishBars(){
   if(cursor===null||futureBars.length>=240||prefetchPromise)return prefetchPromise||Promise.resolve();
   const generation=prefetchGeneration,after=futureBars.at(-1)?.time??cursor;
   prefetchPromise=get('/api/history/bars?after='+after+'&limit=1000&frame='+activeDataFrame).then(rows=>{
-    if(generation===prefetchGeneration)futureBars.push(...rows);
+    if(generation===prefetchGeneration)futureBars.push(...rows.filter(b=>b.time<backtestEnd()));
   }).finally(()=>{if(generation===prefetchGeneration)prefetchPromise=null});
   return prefetchPromise;
 }
@@ -329,6 +332,7 @@ $('loadreplay').onclick=async()=>{
   try{
     const target=Date.parse($('replaydate').value+'Z')/1000;
     if(!Number.isFinite(target))throw Error('Choose a UTC start time.');
+    const b=backtest();if(b&&(target<Date.parse(b.start+'T00:00:00Z')/1000||target>=backtestEnd()))throw Error('Choose a date between '+b.start+' and '+b.end+' for this session.');
     const data=await get('/api/history/bars?before='+target+'&limit=5000&frame='+activeDataFrame);
     if(!data.length||target-data.at(-1).time>7*86400)throw Error('No cached candles near this date. Choose a date inside saved data, or fill the data gap in Workspace storage.');
     minuteBars=data;cursor=data.at(-1).time;futureBars=[];prefetchGeneration++;prefetchPromise=null;lastOverlayBucket=null;draw(true);replenishBars();
@@ -340,8 +344,9 @@ async function finish(exit,time,reason){
   const p=position;if(!p)return;
   const r=(exit-p.entry)*(p.side==='Long'?1:-1)/p.risk;
   const row={id:p.id,date:utcInput(p.time*1000),symbol:'XAUUSD',session:p.session,side:p.side,setup:'Unclear',entryPrice:p.entry,stopPrice:p.stop,targetPrice:p.target,exitPrice:exit,
-    asia:'Unknown',dr:'Unknown',retest:'Unknown',zmb:'Unknown',result:String(r),
-    notes:`Dukascopy replay · ${reason} · entry ${p.entry.toFixed(3)} · exit ${exit.toFixed(3)} · stop ${p.stop} · target ${p.target} · assumed spread ${p.spread}`,image:''};
+    asia:'Unknown',dr:'Unknown',retest:'Unknown',zmb:'Unknown',result:String(Math.round(r*10000)/10000),backtest:localStorage.getItem('kaizoku-backtest')||'',exitDate:utcInput(time*1000),exitReason:reason,
+    lots:p.lots??'',pnl:p.lots?((exit-p.entry)*(p.side==='Long'?1:-1)*p.lots*100).toFixed(2):'',
+    notes:`Dukascopy replay · ${reason} · entry ${p.entry.toFixed(3)} · exit ${exit.toFixed(3)} · stop ${p.stop.toFixed(3)} · target ${p.target.toFixed(3)} · assumed spread ${p.spread}`,image:''};
   if(p.coach&&typeof coachJournalFields==='function'){
     const fields=coachJournalFields(p.coach,p.side);row.asia=fields.asia;row.dr=fields.dr;
     row.retest=fields.retest;row.zmb=fields.zmb;row.notes+='\n'+fields.notes;
@@ -368,7 +373,7 @@ async function step(){
     const span=window.kzStep||Number($('interval').value)*60;
     if(!futureBars.length)await replenishBars();
     else if(futureBars.length<240)replenishBars().catch(()=>{});
-    if(!futureBars.length){pause();$('replaystatus').textContent='End of cached history.';return false}
+    if(!futureBars.length){pause();$('replaystatus').textContent=cursor+activeDataFrame*60*2>=backtestEnd()?'End date of this backtest session reached.':'No more candles for this replay.';return false}
     const first=futureBars[0];
     if(first.time-cursor>86400){
       const missing=[];

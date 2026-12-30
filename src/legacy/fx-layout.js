@@ -35,7 +35,7 @@ addEventListener('keydown',e=>{
   const run={' ':()=>$('playreplay').click(),'.':()=>$('stepreplay').click(),',':()=>back.click(),b:()=>press(/^Buy/),s:()=>press(/^Sell/),x:()=>press(/^Close pos/)}[e.key.toLowerCase()];
   if(run){e.preventDefault();run()}});
 let acct={start:100000,risk:1};try{acct={...acct,...JSON.parse(localStorage.getItem('kaizoku-account'))}}catch{}
-const balance=()=>{let c={};try{c=JSON.parse(localStorage.getItem('kaizoku-pnl'))||{}}catch{}return trades.reduce((s,t)=>s+(c[t.id]??(Number(t.result)||0)*acct.start*acct.risk/100),acct.start)};
+const balance=()=>{let c={};try{c=JSON.parse(localStorage.getItem('kaizoku-pnl'))||{}}catch{}const open=localStorage.getItem('kaizoku-backtest')||'';return trades.filter(t=>(t.backtest||'')===open).reduce((s,t)=>s+(t.pnl?Number(t.pnl):c[t.id]??(Number(t.result)||0)*acct.start*acct.risk/100),acct.start)};
 const riskCash=()=>balance()*acct.risk/100,cash=n=>(n<0?'-$':'$')+Math.abs(n).toLocaleString('en-US',{maximumFractionDigits:2});
 window.kzMoney=d=>{const r=riskCash(),dist=Math.abs(d.entry-d.stop);return dist?`  Risk ${cash(r)}  Target ${cash(r*Math.abs(d.target-d.entry)/dist)}  Qty ${(r/(dist*100)).toFixed(2)} lots`:''};
 const money=add('button','',()=>{

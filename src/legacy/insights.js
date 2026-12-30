@@ -118,10 +118,63 @@ function coachCard(closed){
   const choices=closed.slice().reverse().map(t=>`<option value="${esc(String(t.id))}">${esc(String(t.date||'Undated').replace('T',' '))} · ${esc(t.side||'?')} · ${fmt(t.r)}R${t.pattern?' · '+esc(t.pattern):''}</option>`).join('');
   return `<article class="wide local-coach"><div class="eyebrow">Private · runs in this browser</div><h3>Kaizoku Trade Coach</h3><p class="mut">A free, strategy-aware review of your saved journal data. No API key, external AI service or chart prediction.</p><div class="fields"><label>Review focus<select id="localcoach-focus"><option value="adherence">Strategy adherence</option><option value="losses">Repeated loss mismatches</option><option value="edges">Patterns with better and worse results</option><option value="trade">One closed trade</option></select></label><label>Closed trade<select id="localcoach-trade" disabled><option value="">Choose trade</option>${choices}</select></label></div><div class="actions"><button id="localcoach-run" class="primary" type="button">Generate review</button></div><div id="localcoach-output" class="trade" aria-live="polite">Choose a focus and generate a review from ${closed.length} closed trades.</div></article>`;
 }
+// Filters apply to every chart and table on this page
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+const tagList=t=>{try{return Object.values(JSON.parse(t.tags)||{}).flat()}catch{return []}};
+const filterFields=[
+  ['backtest','Backtest session',t=>t.backtest||'none'],['side','Direction',t=>t.side],['session','Market session',t=>t.session],
+  ['weekday','Weekday',t=>nyPartsForTrade(t).weekday],['hour','Entry hour (NY)',t=>String(nyPartsForTrade(t).hour).padStart(2,'0')+':00'],
+  ['outcome','Outcome',t=>Number(t.result)>0?'Win':Number(t.result)<0?'Loss':'Breakeven'],['exitReason','Exit',t=>t.exitReason],
+  ['setup','Setup',t=>t.setup],['pattern','Pattern',t=>t.pattern],['confluence','Confluence',t=>t.confluence],['zmb','ZMB',t=>t.zmb],['tag','Tag',tagList]
+];
+const chosen={backtest:localStorage.getItem('kaizoku-backtest')||''};
+const matches=t=>filterFields.every(([key,,get])=>!chosen[key]||[].concat(get(t)).includes(chosen[key]))&&
+  (!chosen.from||t.date.slice(0,10)>=chosen.from)&&(!chosen.to||t.date.slice(0,10)<=chosen.to);
+window.kzFiltered=()=>trades.filter(matches);
+const bar=document.createElement('article');bar.className='kz-filters';
+document.querySelector('#analytics-content').before(bar);
+document.head.insertAdjacentHTML('beforeend','<style>.kz-filters{display:flex;flex-wrap:wrap;gap:10px;align-items:end}.kz-filters label{margin:0;font-size:12px;min-width:130px;flex:1}.kz-filters button{margin:0}.kz-heat{border-collapse:collapse;width:100%;font-size:11px}.kz-heat td,.kz-heat th{padding:5px;text-align:center;border:1px solid #27334a}</style>');
+const sessionName=id=>id==='none'?'No session':(window.kzSessions||[]).find(s=>s.id===id)?.data.name||'Deleted session';
+function filterBar(){
+  bar.replaceChildren();
+  const add=(label,node)=>{const w=document.createElement('label');w.append(label,node);bar.append(w)};
+  for(const [key,label,get] of filterFields){
+    const values=[...new Set(trades.flatMap(t=>[].concat(get(t))).filter(Boolean))];
+    if(chosen[key]&&!values.includes(chosen[key]))values.push(chosen[key]);
+    const select=document.createElement('select');select.add(new Option('All',''));
+    for(const v of values.sort())select.add(new Option(key==='backtest'?sessionName(v):v,v));
+    select.value=chosen[key]||'';select.onchange=()=>{chosen[key]=select.value;render()};add(label,select);
+  }
+  for(const [key,label] of [['from','From date'],['to','To date']]){const i=document.createElement('input');i.type='date';i.value=chosen[key]||'';i.onchange=()=>{chosen[key]=i.value;render()};add(label,i)}
+  const clear=document.createElement('button');clear.type='button';clear.textContent='Clear filters';clear.onclick=()=>{for(const k in chosen)delete chosen[k];render()};bar.append(clear);
+}
+const shade=(v,max)=>v===undefined?'transparent':`rgba(${v>=0?'72,207,174':'242,122,147'},${.15+.6*Math.abs(v)/(max||1)})`;
+function heat(closed){
+  const cell={};for(const t of closed){const p=nyPartsForTrade(t),k=p.weekday+'|'+Number(p.hour);(cell[k]||=[]).push(t)}
+  const keys=Object.keys(cell),hours=[...new Set(keys.map(k=>Number(k.split('|')[1])))].sort((a,b)=>a-b),days=DAYS.filter(d=>keys.some(k=>k.startsWith(d+'|')));
+  const max=Math.max(...keys.map(k=>Math.abs(sum(cell[k]))));
+  return `<div style="overflow:auto"><table class="kz-heat"><tr><th>NY hour</th>${hours.map(h=>`<th>${String(h).padStart(2,'0')}</th>`).join('')}</tr>${days.map(d=>`<tr><th>${d.slice(0,3)}</th>${hours.map(h=>{const a=cell[d+'|'+h],v=a&&sum(a);return `<td style="background:${shade(v,max)}" title="${a?a.length+' trades':''}">${a?fmt(v,1):''}</td>`}).join('')}</tr>`).join('')}</table></div>`;
+}
+function calendar(closed){
+  const days={};for(const t of closed)(days[t.date.slice(0,10)]||=[]).push(t);
+  const months=[...new Set(Object.keys(days).map(d=>d.slice(0,7)))].sort().slice(-3),max=Math.max(...Object.values(days).map(a=>Math.abs(sum(a))));
+  return months.map(month=>{const [y,m]=month.split('-').map(Number),first=(new Date(Date.UTC(y,m-1,1)).getUTCDay()+6)%7,count=new Date(Date.UTC(y,m,0)).getUTCDate();
+    const cells=[...Array(first).fill('<td></td>'),...Array.from({length:count},(_,i)=>{const a=days[month+'-'+String(i+1).padStart(2,'0')],v=a&&sum(a);return `<td style="background:${shade(v,max)}">${i+1}${a?`<br><b>${fmt(v,1)}R</b>`:''}</td>`})];
+    return `<h4>${month}</h4><table class="kz-heat"><tr>${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<th>${d}</th>`).join('')}</tr>${Array.from({length:Math.ceil(cells.length/7)},(_,w)=>`<tr>${cells.slice(w*7,w*7+7).join('')}</tr>`).join('')}</table>`}).join('');
+}
+function heldFor(closed){
+  const mins=closed.map(t=>(Date.parse((t.exitDate||'')+'Z')-tradeUTC(t))/60000).filter(m=>m>=0);
+  if(!mins.length)return '—';const a=mins.reduce((s,m)=>s+m,0)/mins.length;return a<60?Math.round(a)+' min':(a/60).toFixed(1)+' h';
+}
+function money(closed){
+  const rows=closed.filter(t=>t.pnl!==undefined&&t.pnl!=='');if(!rows.length)return '—';
+  const v=rows.reduce((s,t)=>s+Number(t.pnl),0);return (v<0?'-$':'+$')+Math.abs(v).toLocaleString('en-US',{maximumFractionDigits:0});
+}
 analytics=function(){
-  const closed=trades.filter(t=>t.result!==''&&Number.isFinite(Number(t.result))).map(t=>({...t,r:Number(t.result)}));
+  filterBar();
+  const closed=trades.filter(t=>matches(t)&&t.result!==''&&Number.isFinite(Number(t.result))).map(t=>({...t,r:Number(t.result)})).sort((a,b)=>a.date.localeCompare(b.date));
   const root=document.querySelector('#analytics-content');
-  if(!closed.length){root.innerHTML='<article><h2>No results yet</h2><p class="mut">Record a trade with a net result in R in the trade journal to see your charts.</p></article><div id="reviewanalytics" hidden></div>';return}
+  if(!closed.length){root.innerHTML='<article><h2>No trades to show</h2><p class="mut">Take a trade in replay, or clear the filters above.</p></article><div id="reviewanalytics" hidden></div>';return}
   const wins=closed.filter(t=>t.r>0),losses=closed.filter(t=>t.r<0),net=sum(closed),lost=-sum(losses);
   let eq=0,peak=0,w=0,l=0,maxW=0,maxL=0;const curve=[0],under=[0];
   closed.forEach(t=>{eq+=t.r;peak=Math.max(peak,eq);curve.push(eq);under.push(eq-peak);w=t.r>0?w+1:0;l=t.r<0?l+1:0;maxW=Math.max(maxW,w);maxL=Math.max(maxL,l)});
@@ -133,12 +186,18 @@ analytics=function(){
   <div class="wide kpis"><div class="kpi hero"><span>Net result</span><strong class="${net>=0?'positive':'negative'}">${fmt(net)}R</strong><span>${closed.length} closed trades</span></div>
   ${kpi('Win rate',(100*wins.length/closed.length).toFixed(1)+'%')}${kpi('Expectancy',fmt(net/closed.length)+'R')}${kpi('Profit factor',lost?(sum(wins)/lost).toFixed(2):'—')}
   ${kpi('Average win / loss',fmt(avg(wins),1)+' / '+avg(losses).toFixed(1)+'R')}${kpi('Max drawdown',Math.abs(Math.min(...under)).toFixed(2)+'R')}${kpi('Longest streak',maxW+' wins / '+maxL+' losses')}</div>
+  <div class="wide kpis">${kpi('Net money',money(closed))}${kpi('Average time in trade',heldFor(closed))}</div>
+  ${card('Calendar (last 3 months with trades)',calendar(closed))}
+  ${card('Weekday and hour',heat(closed))}
+  ${card('Exit reason',breakdown(closed,t=>t.exitReason))}
+  ${card('Pattern',breakdown(closed,t=>t.pattern))}
+  ${card('Backtest session',breakdown(closed,t=>sessionName(t.backtest||'none')),true)}
   ${card('Equity curve, by trade',line(curve,'#e9bd68',220,'eqfill',1200),true)}
   ${card('Drawdown from peak',line(under,R,150,'ddfill'))}
   ${card(`Last ${recent.length} trades`,columns(recent.map(t=>({v:t.r,c:t.r>=0?G:R,title:esc(t.date.replace('T',' '))+' '+fmt(t.r)+'R'})),600,150))}
   ${card('Distribution of results',columns(bins.map(([label,test])=>{const n=closed.filter(t=>test(t.r)).length;return {v:n,label,title:n+' trades',c:label[0]==='<'||label[0]==='-'?R:label==='0'?'#93a0b8':G}})))}
   ${card('Session',breakdown(closed,t=>t.session))}
-  ${card('Weekday',breakdown(closed,t=>['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'][tradeUTC(t).getUTCDay()]))}
+  ${card('Weekday (NY)',breakdown(closed,t=>nyPartsForTrade(t).weekday))}
   ${card('Month',breakdown(closed,t=>tradeUTC(t).toISOString().slice(0,7)))}
   ${card('Entry time (UTC)',breakdown(closed,hourGroup))}
   ${card('Direction',breakdown(closed,t=>t.side))}

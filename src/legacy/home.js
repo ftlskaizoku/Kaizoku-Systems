@@ -1,5 +1,6 @@
 (()=>{
 const dashboard=$('dashboard-summary'),details=$('analytics-details');
+window.kzAllTrades=()=>trades;
 const stats=list=>{
   const done=list.filter(t=>t.result!==''&&Number.isFinite(Number(t.result)));
   const net=done.reduce((s,t)=>s+Number(t.result),0),wins=done.filter(t=>Number(t.result)>0).length;
@@ -35,6 +36,7 @@ function dashboardSummary(){
 }
 function analyticsDetails(){
   details.replaceChildren();
+  const trades=window.kzFiltered?window.kzFiltered():window.kzAllTrades();
   const recent=[...trades].sort((a,b)=>b.date.localeCompare(a.date));
   const all=[['Side',t=>t.side],['Session',t=>t.session],['Weekday',day],['Pattern',t=>t.pattern]]
     .flatMap(([label,key])=>groups(trades,key).map(([k,s])=>({name:label+': '+k,s})))
@@ -44,8 +46,8 @@ function analyticsDetails(){
   card('Worst conditions (at least 5 trades)',half?all.slice(-half).reverse().map(line):[],'Not enough trades to compare yet.');
   card('Results by pattern',groups(trades,t=>t.pattern).map(([k,s])=>`${k} · ${statsText(s)}`),'Add a pattern to a journal trade to see this.');
   const tagged={};for(const t of trades){let g={};try{g=JSON.parse(t.tags)||{}}catch{}for(const [name,list] of Object.entries(g))for(const v of list)(tagged[name+': '+v]||=[]).push(t)}
-  card('Results by tag',Object.entries(tagged).map(([k,v])=>[k,stats(v)]).filter(([,s])=>s.n).map(([k,s])=>k+' · '+text(s)),'Tag a trade in its journal to see this.');
-  card('Recent trades',recent.slice(0,5).map(t=>`${t.date.replace('T',' ')} · ${t.side} · ${t.result===''?'open':t.result+' R'}${t.pattern?' · '+t.pattern:''}`),'No trades yet.');
+  card('Results by tag',Object.entries(tagged).map(([k,v])=>[k,stats(v)]).filter(([,s])=>s.count).map(([k,s])=>k+' · '+statsText(s)),'Tag a trade in its journal to see this.');
+  card('Recent trades',recent.slice(0,5).map(t=>`${t.date.replace('T',' ')} · ${t.side} · ${t.result===''?'open':Number(t.result).toFixed(2)+' R'}${t.pattern?' · '+t.pattern:''}`),'No trades yet.');
   const gaps=recent.map(t=>{
     const missing=[!t.pattern&&'pattern',(!t.setup||t.setup==='Unclear')&&'setup',(!t.confluence||t.confluence==='Unknown')&&'confluence',t.result===''&&'result'].filter(Boolean);
     return missing.length?t.date.replace('T',' ')+' · missing '+missing.join(', '):null;

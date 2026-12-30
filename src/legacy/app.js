@@ -30,7 +30,7 @@ $('removeimage').onclick=()=>{image='';$('imagefile').value='';preview()};
 $('cancel').onclick=reset;
 form.onsubmit=async e=>{
   e.preventDefault();
-  const row=Object.fromEntries(new FormData(form));row.image=image;if(editing){row.id=editing;const old=trades.find(x=>x.id===editing);row.tags=old?.tags;row.shots=old?.shots}
+  const row=Object.fromEntries(new FormData(form));row.image=image;if(editing){row.id=editing;const old=trades.find(x=>x.id===editing);for(const k of ['tags','shots','backtest','exitDate','exitReason','exitPrice','lots'])row[k]=old?.[k];if(old&&Number(old.result)===Number(row.result))row.pnl=old.pnl}
   try{await post('/api/save',row);reset();await refresh();status('Trade saved.')}catch(err){status(err.message)}
 };
 function edit(id){
@@ -94,7 +94,7 @@ $('restore').onchange=async()=>{
   }catch(e){status(e.message)}finally{$('restore').value=''}
 };
 $('csv').onclick=()=>{
-  const keys=['date','symbol','session','side','setup','asia','dr','retest','zmb','structure','zone','confluence','open10','entryPrice','stopPrice','targetPrice','exitPrice','result','notes'];
+  const keys=['date','symbol','session','side','setup','asia','dr','retest','zmb','structure','zone','confluence','open10','entryPrice','stopPrice','targetPrice','exitPrice','result','notes','backtest','exitDate','exitReason','lots','pnl'];
   const quote=v=>{let s=String(v??'');if(/^[=+@\t\r]/.test(s)||/^-(?!\d)/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
   download('replay-journal.csv',[keys.join(','),...trades.map(t=>keys.map(k=>quote(t[k])).join(','))].join('\r\n'),'text/csv');
 };
