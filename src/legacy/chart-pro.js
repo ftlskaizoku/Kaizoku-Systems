@@ -90,7 +90,21 @@ const panX=k=>{const r=time.getVisibleLogicalRange();if(!r)return;setFollowRepla
 const panY=k=>{const r=price().getVisibleRange();if(!r)return;setFollowReplay(false);price().setAutoScale(false);const dy=(r.to-r.from)*k;price().setVisibleRange({from:r.from+dy,to:r.to+dy})};
 const nav=el('div','kz-nav',host);btn('←',nav,()=>panX(-.15));btn('→',nav,()=>panX(.15));btn('↑',nav,()=>panY(.15));btn('↓',nav,()=>panY(-.15));btn('−',nav,()=>zoom(1.25));btn('+',nav,()=>zoom(.8));btn('Reset',nav,kzReset);
 nav.onpointerdown=e=>e.stopPropagation();
-host.addEventListener('pointerdown',e=>{if(!nav.contains(e.target))price().applyOptions({autoScale:false})},true);
+// A normal drag only moves left and right; hold Shift (or turn "auto" off) to move up and down too
+host.addEventListener('pointerdown',e=>{if(nav.contains(e.target))return;
+  if(!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))document.activeElement?.blur();
+  if(e.shiftKey)price().applyOptions({autoScale:false})},true);
 host.addEventListener('dblclick',kzReset);
-host.tabIndex=0;host.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const actions={ArrowLeft:()=>panX(-.15),ArrowRight:()=>panX(.15),ArrowUp:()=>panY(.15),ArrowDown:()=>panY(-.15),'-':()=>zoom(1.25),'+':()=>zoom(.8),'=':()=>zoom(.8),Home:kzReset};if(actions[e.key]){e.preventDefault();actions[e.key]()}});
+// Arrow keys work whenever the chart is on screen. Tap for a small step, hold to glide; Ctrl moves faster
+let glide=0,speed=0,frame=0;
+const shift=bars=>{const r=time.getVisibleLogicalRange();if(!r)return;setFollowReplay(false);time.setVisibleLogicalRange({from:r.from+bars,to:r.to+bars})};
+const run=()=>{if(!glide)return;const r=time.getVisibleLogicalRange();if(r&&++frame>12)shift(glide*speed*(r.to-r.from));requestAnimationFrame(run)};
+const stop=()=>{glide=0};
+addEventListener('keydown',e=>{
+  if(e.altKey||e.metaKey||!host.getClientRects().length||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;
+  const dir={ArrowLeft:-1,ArrowRight:1}[e.key];
+  if(dir){e.preventDefault();if(e.repeat)return;speed=e.ctrlKey?.04:.012;shift(dir*(e.ctrlKey?20:3));const idle=!glide;glide=dir;frame=0;if(idle)requestAnimationFrame(run);return}
+  const action={ArrowUp:()=>zoom(.8),ArrowDown:()=>zoom(1.25),'+':()=>zoom(.8),'=':()=>zoom(.8),'-':()=>zoom(1.25),Home:kzReset}[e.key];
+  if(action){e.preventDefault();action()}});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight')stop()});addEventListener('blur',stop);
 })();
