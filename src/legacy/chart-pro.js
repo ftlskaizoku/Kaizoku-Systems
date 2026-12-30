@@ -22,6 +22,8 @@ const btn=(label,parent,fn)=>{const b=el('button','',parent);b.type='button';b.t
 const ws=el('div','kz-ws'),top=el('div','kz-top',ws);ws.append(tools,host);
 const side=el('div','kz-side',ws),bottom=el('div','kz-bottom',ws);
 const quiet=()=>{if(status.textContent.startsWith('Choose a tool'))status.textContent=''};new MutationObserver(quiet).observe(status,{childList:true,characterData:true,subtree:true});quiet();
+let range=null,away=false;chart.timeScale().subscribeVisibleLogicalRangeChange(r=>{if(r&&!away&&host.clientWidth)range=r});
+new ResizeObserver(()=>{if(!host.clientWidth){away=true;return}if(!away)return;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(range)chart.timeScale().setVisibleLogicalRange(range);away=false}))}).observe(host);
 const pages={};for(const n of ['Setup','Order','Review','Indicators','Objects'])pages[n]=el('div','',side);window.kzIndicatorsPanel=pages.Indicators;
 let current;const open=n=>{current=current===n?null:n;side.hidden=!current;for(const k in pages)pages[k].hidden=k!==current;if(current==='Objects')renderObjects()};
 btn('☰ Menu',top,()=>document.querySelector('[data-tab="dashboard"]').click());el('strong','',top).textContent='XAUUSD';

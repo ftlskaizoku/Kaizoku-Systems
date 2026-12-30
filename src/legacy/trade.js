@@ -67,6 +67,7 @@ btn('✕',pend,()=>{if(waiting){waiting.pending=false;localStorage.setItem('kaiz
 const place=(n,p)=>{const y=p===undefined?null:candles.priceToCoordinate(p);n.style.display=y===null?'none':'flex';if(y!==null)n.style.top=y+'px'};
 const pnl=()=>(price()+(position.side==='Short'?position.spread:0)-position.entry)*(position.side==='Long'?1:-1)*(position.lots??0)*100;
 (function paint(){requestAnimationFrame(paint);
+  const axis=chart.priceScale('right').width();main.style.right=pend.style.right=(axis+95)+'px';slTag.style.right=tpTag.style.right=(axis+260)+'px';
   const p=position;place(main,p?.entry);place(slTag,p?.stop);place(tpTag,p?.target);
   if(p){if(p.lots===undefined)p.lots=Number((acct.start*acct.risk/100/(p.risk*100)).toFixed(2));name.textContent=p.side==='Long'?'Buy':'Sell';name.style.background=p.side==='Long'?'#1d4ed8':'#b3263e';info.textContent=p.lots+' · '+money(pnl())}
   waiting=(window.kaizokuDrawings||[]).find(d=>d.pending);place(pend,waiting?.entry);if(waiting)pendName.textContent=(waiting.side==='Long'?'Buy':'Sell')+' pending'})();
