@@ -81,6 +81,9 @@ const sort=()=>{for(const b of [...tools.querySelectorAll('button')]){const t=b.
   const pine=ws.querySelector('input[accept=".pine,.txt,.js"]')?.parentElement;if(pine&&pine.parentElement!==pages.Indicators)pages.Indicators.append(pine)};
 sort();new MutationObserver(sort).observe(ws,{childList:true});new MutationObserver(sort).observe(tools,{childList:true});
 const time=chart.timeScale(),price=()=>chart.priceScale('right');
+chart.applyOptions({kineticScroll:{mouse:true,touch:true},crosshair:{mode:0}});
+// Draw inside the chart's own paint pass, so overlays never trail the candles while panning or zooming
+window.kzLayer=(z,draw)=>{let update=()=>{};candles.attachPrimitive({attached:p=>{update=p.requestUpdate},paneViews:()=>[{zOrder:()=>z,renderer:()=>({draw:t=>t.useMediaCoordinateSpace(({context,mediaSize})=>{context.save();draw(context,mediaSize.width,mediaSize.height);context.restore()})})}]});return ()=>update()};
 window.kzReset=()=>{price().applyOptions({autoScale:true});const n=candles.data().length;time.setVisibleLogicalRange({from:n-150,to:n+15});setFollowReplay(true)};
 const zoom=k=>{const r=time.getVisibleLogicalRange();if(!r)return;setFollowReplay(false);const m=(r.from+r.to)/2,h=(r.to-r.from)*k/2;time.setVisibleLogicalRange({from:m-h,to:m+h})};
 const panX=k=>{const r=time.getVisibleLogicalRange();if(!r)return;setFollowReplay(false);const dx=(r.to-r.from)*k;time.setVisibleLogicalRange({from:r.from+dx,to:r.to+dx})};

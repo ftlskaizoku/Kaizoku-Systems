@@ -3,7 +3,7 @@ const host=$('goldchart'),KEY='kaizoku-pine';
 let scripts=[];try{scripts=JSON.parse(localStorage.getItem(KEY))||[]}catch{}
 let results=[],busy=false,stamp='',first=0;
 const worker=new Worker('/legacy/pine-worker.js');
-const cv=document.createElement('canvas');cv.style.cssText='position:absolute;left:0;top:0;z-index:3;pointer-events:none';host.append(cv);
+
 const panel=document.createElement('div');panel.hidden=true;panel.style.cssText='margin:8px 0';
 panel.innerHTML='<input placeholder="Indicator name" aria-label="Indicator name"><input type="file" accept=".pine,.txt,.js" aria-label="Indicator script file"><textarea rows="6" placeholder="Paste FX Replay (JavaScript) or Pine Script here" style="width:100%"></textarea><button type="button">Add to chart</button><div></div><p class="mut" role="status"></p><p class="mut">FX Replay JavaScript support covers the indicator, input defaults, OHLC/time series, trendLine and rectangle APIs used by the adapter. It is not the full FX Replay runtime. Open Settings on an indicator to edit its inputs. PineTS is an independent LuxAlgo project, not affiliated with TradingView. <a href="/licenses/PINETS-LICENSE.txt" target="_blank" rel="noopener">AGPL-3.0 license</a> · <a href="https://github.com/LuxAlgo/PineTS" target="_blank" rel="noopener">source and documentation</a>.</p>';
 (window.kzIndicatorsPanel||host.parentElement).append(panel);
@@ -65,12 +65,8 @@ setInterval(()=>{
   const step=Math.min(...d.slice(-20).map((b,i,a)=>i?b.time-a[i-1].time:Infinity))||300,tf=Number.isFinite(step)?step/60:5;
   worker.postMessage({scripts:on,tf:String(tf),bars:d.map(b=>({openTime:b.time*1000,closeTime:(b.time+tf*60)*1000-1,open:b.open,high:b.high,low:b.low,close:b.close,volume:0}))});
 },700);
-function paint(){
-  requestAnimationFrame(paint);
-  const ts=chart.timeScale(),w=ts.width(),h=host.clientHeight-ts.height(),r=devicePixelRatio||1;
-  if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r);cv.style.width=w+'px';cv.style.height=h+'px'}
-  const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);
-  const d=candles.data();if(!d.length||!results.length)return;
+function render(g,w,h){
+  const ts=chart.timeScale(),d=candles.data();if(!d.length||!results.length)return;
   const index=ms=>{let lo=0,hi=d.length-1;while(lo<hi){const m=lo+hi>>1;d[m].time*1000<ms?lo=m+1:hi=m}return lo};
   const X=(v,o)=>ts.logicalToCoordinate(o.xloc==='bt'||o.xloc==='bar_time'?index(v):Math.round(v)),Y=v=>candles.priceToCoordinate(v);
   const line=(pts,color,width,style)=>{if(!color)return;g.strokeStyle=color;g.lineWidth=width||1;g.setLineDash(/dash/.test(style)?[6,4]:/dot/.test(style)?[2,3]:[]);g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()};
@@ -90,5 +86,6 @@ function paint(){
       for(const q of p.data){if(typeof q.value!=='number'){prev=null;continue}const pt=[ts.logicalToCoordinate(index(q.time)),Y(q.value)];if(prev&&pt[0]!==null&&pt[1]!==null)line([prev,pt],q.options?.color||'#e9bd68',q.options?.linewidth);prev=pt[0]===null||pt[1]===null?null:pt}}
   }
 }
-store();paint();
+const update=kzLayer('bottom',render);let drawn;(function watch(){requestAnimationFrame(watch);if(drawn!==results){drawn=results;update()}})();
+store();
 })();

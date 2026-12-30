@@ -10,7 +10,8 @@ const data=()=>candles.data(),step=()=>{const d=data();return d.length>1?d[d.len
 const toL=t=>{const d=data(),n=d.length;if(t<d[0].time)return (t-d[0].time)/step();if(t>d[n-1].time)return n-1+(t-d[n-1].time)/step();let a=0,b=n-1;while(a<b){const m=a+b>>1;d[m].time<t?a=m+1:b=m}return a};
 const toT=l=>{const d=data(),n=d.length,i=Math.round(l);return i<0?d[0].time+i*step():i>=n?d[n-1].time+(i-n+1)*step():d[i].time};
 const X=t=>ts.logicalToCoordinate(Math.round(toL(t))),Y=p=>candles.priceToCoordinate(p);
-const cv=document.createElement('canvas');cv.style.cssText='position:absolute;left:0;top:0;z-index:4;pointer-events:none';host.append(cv);
+document.head.insertAdjacentHTML('beforeend','<style>.kz-cur *{cursor:var(--cur)!important}</style>');
+const cv={style:{set cursor(v){host.style.setProperty('--cur',v);host.classList.toggle('kz-cur',!!v)}}};
 const menu=document.createElement('div');menu.style.cssText='position:absolute;z-index:6;display:none;gap:4px';host.append(menu);
 menu.onpointerdown=e=>e.stopPropagation();
 const action=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=fn;menu.append(b)};
@@ -25,7 +26,7 @@ window.kzManageDrawing=(index,action,value)=>{const d=list()[index];if(!d)return
   else if(action==='delete'){list().splice(index,1);if(sel===d)sel=null}
   else return false;
   save();window.renderChartBoxes?.();return true};
-action('Place order',()=>window.kzOrderFrom(sel));action('Journal',()=>{toEnd();press(/^Journal this/)});action('Pending order',()=>{const d=data(),s=sel,dir=s.side==='Long'?1:-1;
+action('Journal',()=>{toEnd();press(/^Journal this/)});action('Pending order',()=>{const d=data(),s=sel,dir=s.side==='Long'?1:-1;
   if(!s.pending&&(position||list().some(x=>x!==s&&x.pending))){simMessage('Close the open trade or cancel the existing pending order first.');return}
   if((s.entry-s.stop)*dir<=0||(s.target-s.entry)*dir<=0){simMessage('Stop and target are on the wrong side of the entry.');status.textContent='Check the stop and target.';return}
   s.pending=!s.pending;if(s.pending){s.armed=cursor;s.above=d.at(-1).close>s.entry}save();status.textContent=s.pending?'Pending order placed. It fills when replay reaches '+s.entry.toFixed(2)+'.':'Pending order cancelled.'});
@@ -44,16 +45,17 @@ const settingsTitle=document.createElement('h3');settingsTitle.textContent='Draw
 const settingsFields=document.createElement('div');settingsFields.style.cssText='display:grid;gap:10px';
 const makeSetting=(label,type,value,opts={})=>{const row=document.createElement('label');row.style.cssText='display:flex;justify-content:space-between;align-items:center;gap:12px;color:#dce6f3;font-size:13px';row.append(document.createTextNode(label));const input=document.createElement(type==='select'?'select':'input');if(type==='select')for(const v of opts.choices)input.add(new Option(v,v));else input.type=type;input.style.cssText='max-width:170px;margin:0';if(type==='checkbox')input.checked=!!value;else input.value=String(value??'');if(opts.min!==undefined)input.min=String(opts.min);if(opts.max!==undefined)input.max=String(opts.max);if(opts.step!==undefined)input.step=String(opts.step);row.append(input);settingsFields.append(row);return input};
 const settingColor=makeSetting('Line color','color','#e8b96b'),settingWidth=makeSetting('Line width','number',2,{min:1,max:4,step:1}),settingDash=makeSetting('Line style','select','solid',{choices:['solid','dashed','dotted']}),settingFill=makeSetting('Fill opacity','number',18,{min:0,max:100,step:1}),settingLocked=makeSetting('Lock drawing','checkbox',false);
+const prices=['entry','stop','target'].map(k=>[k,makeSetting(k[0].toUpperCase()+k.slice(1)+' price','number','',{step:.01})]);
 const settingActions=document.createElement('div');settingActions.style.cssText='display:flex;justify-content:flex-end;gap:8px;margin-top:16px';
 const cancelSettings=document.createElement('button');cancelSettings.type='button';cancelSettings.textContent='Cancel';
 const saveSettings=document.createElement('button');saveSettings.type='button';saveSettings.textContent='Save settings';settingActions.append(cancelSettings,saveSettings);
 settingsBox.append(settingsTitle,settingsFields,settingActions);dialog.append(settingsBox);document.body.append(dialog);
 const closeSettings=()=>{dialog.hidden=true};cancelSettings.onclick=closeSettings;dialog.onclick=e=>{if(e.target===dialog)closeSettings()};
-window.kzDrawingSettings=index=>{const d=list()[index];if(!d)return false;sel=d;settingsTitle.textContent=(d.text||d.kind)+' settings';settingColor.value=/^#[\da-f]{6}$/i.test(d.color||'')?d.color:'#e8b96b';settingWidth.value=String(d.width||2);settingDash.value=d.dash||'solid';settingFill.value=String(Math.round((d.alpha??.18)*100));settingLocked.checked=!!d.lock;dialog.hidden=false;return true};
-saveSettings.onclick=()=>{if(!sel)return closeSettings();sel.color=settingColor.value;sel.width=Math.max(1,Math.min(4,Number(settingWidth.value)||2));sel.dash=['solid','dashed','dotted'].includes(settingDash.value)?settingDash.value:'solid';sel.alpha=Math.max(0,Math.min(1,Number(settingFill.value)||0));sel.lock=settingLocked.checked;save();closeSettings()};
+window.kzDrawingSettings=index=>{const d=list()[index];if(!d)return false;sel=d;settingsTitle.textContent=(d.text||d.kind)+' settings';settingColor.value=/^#[\da-f]{6}$/i.test(d.color||'')?d.color:'#e8b96b';settingWidth.value=String(d.width||2);settingDash.value=d.dash||'solid';settingFill.value=String(Math.round((d.alpha??.18)*100));settingLocked.checked=!!d.lock;for(const [k,i] of prices){i.parentElement.style.display=d.kind==='position'?'flex':'none';i.value=d[k]?.toFixed(2)??''}dialog.hidden=false;return true};
+saveSettings.onclick=()=>{if(!sel)return closeSettings();sel.color=settingColor.value;sel.width=Math.max(1,Math.min(4,Number(settingWidth.value)||2));sel.dash=['solid','dashed','dotted'].includes(settingDash.value)?settingDash.value:'solid';sel.alpha=Math.max(0,Math.min(1,Number(settingFill.value)||0));sel.lock=settingLocked.checked;if(sel.kind==='position')for(const [k,i] of prices)if(Number(i.value)>0)sel[k]=Number(i.value);save();closeSettings()};
 function sync(){const pos=sel?.kind==='position';
   menu.style.display=sel?'flex':'none';if(!sel){shown=null;return}
-  for(const b of menu.querySelectorAll('button'))if(b.textContent!=='Delete'){b.hidden=!pos;if(/order$/i.test(b.textContent))b.textContent=sel.pending?'Cancel order':'Pending order'}
+  for(const b of menu.querySelectorAll('button'))if(b.textContent!=='Delete'){b.hidden=!pos;if(/^(Pending|Cancel) order$/.test(b.textContent))b.textContent=sel.pending?'Cancel order':'Pending order'}
   if(shown===sel)return;shown=sel;
   for(const c of controls){const v=sel[c.key]??c.fallback;c.w.style.display=(pos&&c.key!=='lock')||(c.key==='alpha'&&!['zone','ruler'].includes(sel.kind))?'none':'flex';if(c.type==='checkbox')c.i.checked=v;else c.i.value=v}}
 const baseCheck=checkBar;
@@ -99,7 +101,7 @@ host.addEventListener('pointerdown',e=>{
   simMessage(`Stop moved to breakeven at ${entry}.`);
 },true);host.addEventListener('pointermove',e=>{if(tool!=='select'||drag)return;const q=point(e),h=data().length&&at(q.x,q.y);cv.style.pointerEvents=h?'auto':'none';cv.style.cursor=h?'move':''},true);
 host.addEventListener('pointerdown',e=>{
-  if(e.button!==0||menu.contains(e.target)||!data().length)return;const q=point(e);if(q.l===null||q.p===null)return;
+  if(e.button!==0||e.target.closest('button,input,select,label')||!data().length)return;const q=point(e);if(q.l===null||q.p===null)return;
   if(tool==='select'){const h=at(q.x,q.y);sel=h?h.d:null;if(h){e.preventDefault();e.stopPropagation();if(!h.d.lock)drag={...h,q,orig:{...h.d}}}return}
   e.preventDefault();e.stopPropagation();const t=toT(q.l),color={zone:'#e8b96b',fib:'#e8b96b',hline:'#7ea6f4'}[tool]||'#d6a5ef';
   if(tool==='long'||tool==='short'){const dir=tool==='long'?1:-1,risk=Math.abs(candles.coordinateToPrice(q.y+45)-q.p);
@@ -124,13 +126,8 @@ addEventListener('pointermove',e=>{
   else{d.from=toT(toL(o.from)+dl);d.to=toT(toL(o.to)+dl);for(const k of ['p1','p2','entry','stop','target'])if(k in o)d[k]=o[k]+dp}});
 addEventListener('pointerup',()=>{if(drag){drag=null;save()}});
 addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='Escape')setTool('select');if(e.key==='Delete'||e.key==='Backspace')remove()});
-function paint(){
-  requestAnimationFrame(paint);
-  const w=ts.width(),h=host.clientHeight-ts.height(),r=devicePixelRatio||1;
-  if(cv.width!==Math.round(w*r)||cv.height!==Math.round(h*r)){cv.width=Math.round(w*r);cv.height=Math.round(h*r);cv.style.width=w+'px';cv.style.height=h+'px'}
-  const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);g.font='11px sans-serif';
-  if(sel&&!list().includes(sel))sel=null;
-  sync();
+function render(g,w,h){
+  g.font='11px sans-serif';
   if(!data().length)return;
   let width=1.5,dash=[],alpha=.18;
   const line=(a,b,c,d,color)=>{g.strokeStyle=color;g.lineWidth=width;g.setLineDash(dash);g.beginPath();g.moveTo(a,b);g.lineTo(c,d);g.stroke()};
@@ -146,14 +143,29 @@ function paint(){
     else if(d.kind==='ruler'){const diff=d.p2-d.p1;box(x1,Y(d.p1),x2,Y(d.p2),c);line(x1,Y(d.p1),x2,Y(d.p2),c);g.fillStyle='#edf1f8';g.fillText(`${diff>=0?'+':''}${diff.toFixed(2)} (${(diff/d.p1*100).toFixed(2)}%)  ${Math.round(toL(d.to)-toL(d.from))} bars`,Math.min(x1,x2)+4,Math.min(Y(d.p1),Y(d.p2))-5)}
     else if(d.kind==='zone')box(x1,Y(d.p1),x2,Y(d.p2),c);
     else if(d.kind==='fib')for(const k of [0,.236,.382,.5,.618,.786,1]){const v=d.p2+(d.p1-d.p2)*k;line(x1,Y(v),x2,Y(v),c);g.fillStyle=c;g.fillText(k+'  '+v.toFixed(2),Math.min(x1,x2),Y(v)-3)}
-    else if(d.kind==='position'){box(x1,Y(d.entry),x2,Y(d.stop),'#ef8495');box(x1,Y(d.entry),x2,Y(d.target),'#58d4b8');g.fillStyle='#edf1f8';
-      const rr=Math.abs((d.target-d.entry)/(d.entry-d.stop)).toFixed(2);
-      g.fillText(`${d.side}  Entry ${d.entry.toFixed(2)}  SL ${d.stop.toFixed(2)}  TP ${d.target.toFixed(2)}  R:R ${rr}${window.kzMoney?.(d)??''}${d.pending?'  · PENDING':''}`,Math.min(x1,x2)+4,Y(d.entry)-5)}
+    else if(d.kind==='position'){box(x1,Y(d.entry),x2,Y(d.stop),'#ef8495');box(x1,Y(d.entry),x2,Y(d.target),'#58d4b8');const rr=Math.abs((d.target-d.entry)/(d.entry-d.stop)).toFixed(2),mid=(x1+x2)/2;
+      const pill=(text,y,bg)=>{const t=g.measureText(text).width+12;g.fillStyle=bg;g.fillRect(mid-t/2,y-9,t,18);g.fillStyle='#fff';g.textAlign='center';g.fillText(text,mid,y+4);g.textAlign='left'};
+      const gap=p=>`${Math.abs(p-d.entry).toFixed(2)} (${(Math.abs(p-d.entry)/d.entry*100).toFixed(2)}%)`,up=d.side==='Long'?-12:12;
+      if(d===sel){pill('Target '+d.target.toFixed(2)+'  '+gap(d.target),Y(d.target)+up,'#167d69');pill('Stop '+d.stop.toFixed(2)+'  '+gap(d.stop),Y(d.stop)-up,'#a8364b')}
+      pill(`${d.pending?'PENDING  ':''}R:R ${rr}${d===sel?money(d):''}`,Y(d.entry),'#273247')}
     if(d.text){g.fillStyle=c;g.font='12px sans-serif';g.fillText(d.text,d.kind==='hline'?8:d.kind==='text'?x1:Math.min(x1,x2)+4,Y(d.p1??d.entry)-(d.kind==='text'?0:6));g.font='11px sans-serif'}
   }
   g.setLineDash([]);
-  if(sel){for(const [,x,y] of handles(sel)){g.fillStyle='#fff';g.beginPath();g.arc(x,y,4,0,7);g.fill()}
-    menu.style.left=Math.max(0,Math.min(w-menu.offsetWidth,X(sel.from)))+'px';menu.style.top=Math.max(0,Math.min(h-menu.offsetHeight,(sel.kind==='position'?Math.max(Y(sel.stop),Y(sel.target)):Math.max(Y(sel.p1),Y(sel.p2)))+10))+'px'}
+  if(sel){for(const [,x,y] of handles(sel)){g.fillStyle='#fff';g.beginPath();g.arc(x,y,4,0,7);g.fill()}}
 }
-paint();
+const order=document.createElement('button');order.type='button';order.textContent='Place order';order.style.cssText='position:absolute;z-index:6;display:none;min-height:0;padding:3px 10px;font-size:12px;background:#2962ff;border-color:#2962ff;color:#fff';
+order.onclick=()=>window.kzOrderFrom(sel);host.append(order);
+// The toolbar floats above the selected drawing; Place order sits beside the entry price
+function place(){order.style.display=sel?.kind==='position'&&!sel.hidden&&data().length?'block':'none';if(!sel||!data().length)return;
+  const w=ts.width(),ys=(sel.kind==='position'?[sel.stop,sel.target]:[sel.p1,sel.p2]).map(Y),top=Math.min(...ys),x=X(sel.from);
+  menu.style.left=Math.max(0,Math.min(w-menu.offsetWidth,x))+'px';menu.style.top=(top>menu.offsetHeight+30?top-menu.offsetHeight-26:Math.max(...ys)+26)+'px';
+  if(sel.kind==='position'){order.style.left=Math.max(0,Math.min(w-100,X(sel.to)+8))+'px';order.style.top=(Y(sel.entry)-12)+'px'}}
+const money=d=>{try{return window.kzMoney?.(d)??''}catch{return ''}};
+const update=kzLayer('top',render);let sig='';
+(function paint(){requestAnimationFrame(paint);if(sel&&!list().includes(sel))sel=null;sync();const now=JSON.stringify([list(),draft,list().indexOf(sel)]);if(now!==sig){sig=now;update()}place()})();
+// Press, drag and release also draws, as well as two clicks
+let down=null;
+host.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}},true);
+addEventListener('pointerup',e=>{if(draft&&!draft.phase&&down&&Math.hypot(e.clientX-down.x,e.clientY-down.y)>8){sel={...draft};list().push(sel);save();setTool('select')}down=null});
+host.addEventListener('dblclick',e=>{if(e.target.closest('button'))return;const q=point(e),h=data().length&&at(q.x,q.y);if(h){e.stopPropagation();window.kzDrawingSettings(list().indexOf(h.d))}},true);
 })();
