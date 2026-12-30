@@ -158,7 +158,7 @@ order.onclick=()=>window.kzOrderFrom(sel);menu.prepend(order);
 // The toolbar floats above the selected drawing; Place order sits beside the entry price
 function place(){order.style.display=sel?.kind==='position'&&!sel.hidden&&data().length?'block':'none';if(!sel||!data().length)return;
   const w=ts.width(),ys=(sel.kind==='position'?[sel.stop,sel.target]:[sel.p1,sel.p2]).map(Y),top=Math.min(...ys),x=X(sel.from);
-  menu.style.left=Math.max(0,Math.min(w-menu.offsetWidth,x))+'px';menu.style.top=Math.max(30,Math.min(host.clientHeight-menu.offsetHeight-75,top>menu.offsetHeight+30?top-menu.offsetHeight-26:Math.max(...ys)+26))+'px';}
+  menu.style.left=Math.max(0,Math.min(w-menu.offsetWidth,x))+'px';menu.style.top=(top-menu.offsetHeight-26>=30?top-menu.offsetHeight-26:Math.max(...ys)+26<=host.clientHeight-menu.offsetHeight-75?Math.max(...ys)+26:30)+'px';}
 const money=d=>{try{return window.kzMoney?.(d)??''}catch{return ''}};
 const update=kzLayer('top',render);let sig='';
 (function paint(){requestAnimationFrame(paint);if(sel&&!list().includes(sel))sel=null;sync();const now=JSON.stringify([list(),draft,list().indexOf(sel)]);if(now!==sig){sig=now;update()}place()})();

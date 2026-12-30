@@ -6,7 +6,7 @@ let groups=read(GROUPS,{'Confidence':['High Confidence','Medium Confidence','Low
 const el=(tag,css,parent,text)=>{const n=document.createElement(tag);n.style.cssText=css;if(text!=null)n.textContent=text;parent?.append(n);return n};
 const btn=(text,parent,fn,css='')=>{const b=el('button','min-height:28px;width:auto;margin:0;padding:3px 9px;font-size:12px;'+css,parent,text);b.type='button';b.onclick=fn;return b};
 const panel=el('aside','position:fixed;top:52px;bottom:8px;right:8px;width:min(350px,94vw);z-index:90;overflow:auto;background:#0b0d12;border:1px solid #262b36;border-radius:10px;padding:12px;font-size:13px;color:#e6e9f0',document.body);panel.hidden=true;
-let id=null,entry=null,tab='Tags',message='',timer;
+let id=null,entry=null,tab='Tags',message='',timer,managing=false;
 const note=m=>{message=m;const n=panel.querySelector('[data-note]');if(n)n.textContent=m};
 const parse=(s,d)=>{try{return JSON.parse(s)||d}catch{return d}};
 const closedRow=()=>trades.find(t=>t.id===id);
@@ -25,6 +25,14 @@ function capture(){const host=$('goldchart'),r=host.getBoundingClientRect();if(!
   addShot(shrink(c,c.width,c.height))}
 const upload=el('input','display:none',document.body);upload.type='file';upload.accept='image/png,image/jpeg,image/webp';
 upload.onchange=()=>{const f=upload.files[0];if(!f)return;const img=new Image();img.onload=()=>{addShot(shrink(img,img.width,img.height));URL.revokeObjectURL(img.src)};img.src=URL.createObjectURL(f);upload.value=''};
+async function manage(name,old){
+  const answer=prompt('Rename “'+old+'” (empty removes it from the list)',old);if(answer===null)return;const next=answer.trim().slice(0,40);
+  if(next===old||(next&&groups[name].includes(next)))return;
+  groups[name]=next?groups[name].map(x=>x===old?next:x):groups[name].filter(x=>x!==old);write(GROUPS,groups);
+  if(next){const swap=tags=>{if(!tags[name]?.includes(old))return false;tags[name]=tags[name].map(x=>x===old?next:x);return true};
+    swap(entry.tags);const all=read(META,{});for(const m of Object.values(all))swap(m.tags||{});write(META,all);
+    try{for(const t of trades){const tags=parse(t.tags,{});if(swap(tags))await post('/api/save',{...t,tags:JSON.stringify(tags)})}await refresh()}catch(e){note('Some past trades kept the old name: '+e.message)}}
+  draw()}
 function draw(){
   panel.replaceChildren();const t=closedRow(),head=el('div','display:flex;justify-content:space-between;align-items:center',panel);
   const live=position&&(position.jid||position.id)===id?position:null,order=(window.kaizokuDrawings||[]).find(d=>d.jid===id);
@@ -35,9 +43,11 @@ function draw(){
   const tabs=el('div','display:flex;gap:4px;margin:10px 0',panel);for(const n of ['Tags','Details','Media'])btn(n,tabs,()=>{tab=n;draw()},'flex:1;'+(n===tab?'background:#2a3242':''));
   if(tab==='Tags'){
     for(const [name,list] of Object.entries(groups)){const box=el('div','margin-bottom:10px',panel);el('div','color:#91a3bb;margin-bottom:4px',box,name);const chips=el('div','display:flex;flex-wrap:wrap;gap:4px',box);
-      for(const tag of list){const on=(entry.tags[name]||[]).includes(tag);btn((on?'✓ ':'')+tag,chips,()=>{const set=entry.tags[name]||[];entry.tags[name]=on?set.filter(x=>x!==tag):[...set,tag];save();draw()},on?'background:#14532d;color:#fff':'')}
+      for(const tag of list){const on=(entry.tags[name]||[]).includes(tag);btn((on?'✓ ':'')+tag,chips,()=>{if(managing)return manage(name,tag);const set=entry.tags[name]||[];entry.tags[name]=on?set.filter(x=>x!==tag):[...set,tag];save();draw()},on?'background:#14532d;color:#fff':'')}
       const add=el('input','width:110px;margin:0;font-size:12px;padding:3px 6px',chips);add.placeholder='New tag ↵';add.maxLength=40;
       add.onkeydown=e=>{const v=add.value.trim();if(e.key!=='Enter'||!v||list.includes(v))return;list.push(v);write(GROUPS,groups);draw()}}
+    btn(managing?'Done editing tags':'Edit tags',panel,()=>{managing=!managing;draw()},'margin-bottom:6px');
+    if(managing)el('div','color:#e8b96b;margin-bottom:6px',panel,'Click a tag to rename it. Leave the name empty to remove it from the list.');
     const group=el('input','width:100%;margin:0;box-sizing:border-box',panel);group.placeholder='+ New tag group ↵';group.maxLength=40;
     group.onkeydown=e=>{const v=group.value.trim();if(e.key!=='Enter'||!v||groups[v])return;groups[v]=[];write(GROUPS,groups);draw()}
   }else if(tab==='Details'){
@@ -59,4 +69,15 @@ finish=async(exit,time,reason)=>{const p=position;await base(exit,time,reason);i
 const open=document.createElement('button');open.type='button';open.textContent='Trade journal';
 open.onclick=()=>{const key=position?(position.jid||position.id):(window.kaizokuDrawings||[]).find(d=>d.pending&&d.jid)?.jid||[...trades].sort((a,b)=>b.date.localeCompare(a.date))[0]?.id;if(key)window.kzJournalOpen(key);else simMessage('Place a trade first.')};
 document.querySelector('.kz-bottom').append(open);
+const history=$('history'),pick=document.createElement('select');pick.setAttribute('aria-label','Filter by tag');history.before(pick);
+const tagsOf=t=>Object.values(parse(t?.tags,{})).flat();
+function decorate(){
+  const chosen=pick.value,all=[...new Set(trades.flatMap(tagsOf))].sort();pick.replaceChildren(new Option('All tags',''),...all.map(x=>new Option(x,x)));pick.value=all.includes(chosen)?chosen:'';
+  for(const row of history.querySelectorAll('.trade')){const key=row.querySelector('[data-edit]')?.dataset.edit,t=trades.find(x=>x.id===key);if(!t)continue;
+    row.hidden=!!pick.value&&!tagsOf(t).includes(pick.value);if(row.querySelector('[data-extra]'))continue;
+    const extra=el('div','display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin:6px 0',row);extra.dataset.extra='';
+    for(const tag of tagsOf(t))el('span','border:1px solid #2a3242;border-radius:999px;padding:1px 8px;font-size:11px',extra,tag);
+    const count=[t.image,...parse(t.shots,[])].filter(Boolean).length;
+    btn('Journal'+(count?' · '+count+' picture'+(count>1?'s':''):''),extra,()=>window.kzJournalOpen(t.id))}}
+pick.onchange=decorate;new MutationObserver(decorate).observe(history,{childList:true});decorate();
 })();

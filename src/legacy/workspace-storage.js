@@ -6,7 +6,7 @@
   const status=()=>{
     let el=document.getElementById('kz-storage-status');
     if(!el){el=document.createElement('div');el.id='kz-storage-status';el.setAttribute('role','status');
-      el.style.cssText='position:fixed;right:90px;top:56px;pointer-events:none;z-index:1000;padding:7px 10px;border:1px solid #334155;border-radius:8px;background:#111827;color:#cbd5e1;font:12px system-ui;box-shadow:0 4px 16px #0005';document.body.append(el)}
+      el.style.cssText='position:fixed;left:56px;bottom:100px;pointer-events:none;z-index:1000;padding:7px 10px;border:1px solid #334155;border-radius:8px;background:#111827;color:#cbd5e1;font:12px system-ui;box-shadow:0 4px 16px #0005';document.body.append(el)}
     return el;
   };
   const announce=(text,bad=false)=>{const el=status();el.textContent=text;el.style.color=bad?'#fda4af':'#cbd5e1';el.style.display='block';
