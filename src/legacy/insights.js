@@ -58,6 +58,66 @@ function lossReview(losses){
     return `<p>${esc(date)} NY <span class="mut">${flags.length?esc(flags.join(', ')):missing?missing+' checklist fields not filled in':'no recorded checklist rule break'}</span></p>`;
   }).join('')||'<p class="mut">No losing trades recorded.</p>';
 }
+const coachChecks=[
+  ['asia','Asia range break',v=>v!=='None'],
+  ['dr','DR / IDR break',v=>v!=='None'],
+  ['retest','Retest confirmed',v=>v==='Confirmed'],
+  ['structure','Structure agrees',v=>v==='Yes'],
+  ['zone','Pullback to a zone',v=>v==='Yes'],
+  ['zmb','ZMB alignment',v=>v==='Aligned'||v==='Not used']
+];
+const known=v=>!!v&&!['Unknown','Unclear','Unreviewed','N/A'].includes(String(v).trim());
+function tradeFlags(t){
+  return coachChecks.filter(([key,,passes])=>{
+    const value=t[key];return known(value)&&!passes(value);
+  }).map(([,label])=>label);
+}
+function coachReview(closed,focus,id){
+  const wins=closed.filter(t=>t.r>0),losses=closed.filter(t=>t.r<0);
+  if(focus==='trade'){
+    const t=closed.find(x=>String(x.id)===id);
+    if(!t)return '<p class="mut">Choose a closed journal trade to review.</p>';
+    const gaps=coachChecks.filter(([key])=>!known(t[key])).map(([,label])=>label);
+    const flags=tradeFlags(t);
+    const passed=coachChecks.filter(([key,,passes])=>known(t[key])&&passes(t[key])).map(([,label])=>label);
+    const date=tradeUTC(t).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'});
+    return `<p><strong>${esc(date)} NY · ${esc(t.side||'Direction unknown')} · ${fmt(t.r)}R</strong></p><p><b>Recorded strengths:</b> ${passed.length?esc(passed.join(' · ')):'No checklist strengths recorded.'}</p><p><b>Possible mismatches:</b> ${flags.length?esc(flags.join(' · ')):'No mismatch is recorded in the checklist.'}</p><p><b>Missing evidence:</b> ${gaps.length?esc(gaps.join(' · ')):'The strategy checklist is filled in.'}</p><p class="mut">This review reads only the fields you recorded. It cannot verify chart structure, rejection candles or your ZM calculations.</p>`;
+  }
+  if(focus==='losses'){
+    if(!losses.length)return '<p class="mut">There are no losing closed trades in the journal yet.</p>';
+    const flags=coachChecks.map(([key,label,passes])=>{
+      const has=losses.filter(t=>known(t[key]));
+      const failed=has.filter(t=>!passes(t[key])).length;
+      const winHas=wins.filter(t=>known(t[key]));
+      const winFailed=winHas.filter(t=>!passes(t[key])).length;
+      return {label,failed,total:has.length,winFailed,winTotal:winHas.length};
+    }).filter(x=>x.failed>0).sort((a,b)=>b.failed/a.total-a.failed/b.total);
+    return `<p><strong>${losses.length} losing trades</strong> · ${wins.length} winning trades in this review.</p>${flags.length?flags.slice(0,4).map(x=>`<p><b>${esc(x.label)}:</b> recorded on ${x.failed}/${x.total} losses and ${x.winFailed}/${x.winTotal} wins.</p>`).join(''):'<p>No checklist mismatches are recorded on the losing trades.</p>'}<p class="mut">These are associations in your journal, not proof that a checklist item caused a loss. Trades with unknown fields are excluded from each comparison.</p>`;
+  }
+  if(focus==='edges'){
+    const groups=[];
+    for(const [label,key] of [['Confluence','confluence'],['Pattern','pattern'],['Session','session'],['ZMB','zmb'],['Retest','retest']]){
+      const map=new Map();for(const t of closed){const name=String(t[key]||'').trim();if(name&&name!=='Unknown')(map.get(name)||map.set(name,[]).get(name)).push(t)}
+      for(const [name,rows] of map)if(rows.length>=3)groups.push({label,name,rows,avg:sum(rows)/rows.length});
+    }
+    groups.sort((a,b)=>b.avg-a.avg);
+    if(!groups.length)return '<p class="mut">Record at least 3 closed trades in the same pattern, session, confluence, ZMB or retest group to compare results.</p>';
+    const best=groups[0],worst=groups.at(-1);
+    return `<p><strong>Highest average recorded group:</strong> ${esc(best.label)} · ${esc(best.name)} — ${fmt(best.avg)}R across ${best.rows.length} trades.</p><p><strong>Lowest average recorded group:</strong> ${esc(worst.label)} · ${esc(worst.name)} — ${fmt(worst.avg)}R across ${worst.rows.length} trades.</p><p class="mut">Groups need at least 3 trades. Treat these as leads to inspect, not reliable forecasts.</p>`;
+  }
+  const lines=coachChecks.map(([key,label,passes])=>{
+    const rows=closed.filter(t=>known(t[key]));
+    const good=rows.filter(t=>passes(t[key])).length;
+    return `<p><b>${esc(label)}:</b> ${good}/${rows.length} recorded trades match this check${rows.length<closed.length?` · ${closed.length-rows.length} missing or unclear`:''}.</p>`;
+  });
+  const missing=closed.filter(t=>coachChecks.some(([key])=>!known(t[key]))).length;
+  if(!closed.length)return '<p class="mut">Close and record a trade result in R before reviewing strategy adherence.</p>';
+  return `<p><strong>${closed.length} closed trades reviewed</strong> · ${wins.length} wins · ${losses.length} losses · ${fmt(sum(closed)/closed.length)}R average.</p>${lines.join('')}<p><b>Journal coverage:</b> ${closed.length-missing}/${closed.length} trades have every strategy check recorded.</p><p class="mut">The coach applies transparent checklist rules to journal fields; it does not predict price or inspect unseen candles.</p>`;
+}
+function coachCard(closed){
+  const choices=closed.slice().reverse().map(t=>`<option value="${esc(String(t.id))}">${esc(String(t.date||'Undated').replace('T',' '))} · ${esc(t.side||'?')} · ${fmt(t.r)}R${t.pattern?' · '+esc(t.pattern):''}</option>`).join('');
+  return `<article class="wide local-coach"><div class="eyebrow">Private · runs in this browser</div><h3>Kaizoku Trade Coach</h3><p class="mut">A free, strategy-aware review of your saved journal data. No API key, external AI service or chart prediction.</p><div class="fields"><label>Review focus<select id="localcoach-focus"><option value="adherence">Strategy adherence</option><option value="losses">Repeated loss mismatches</option><option value="edges">Patterns with better and worse results</option><option value="trade">One closed trade</option></select></label><label>Closed trade<select id="localcoach-trade" disabled><option value="">Choose trade</option>${choices}</select></label></div><div class="actions"><button id="localcoach-run" class="primary" type="button">Generate review</button></div><div id="localcoach-output" class="trade" aria-live="polite">Choose a focus and generate a review from ${closed.length} closed trades.</div></article>`;
+}
 analytics=function(){
   const closed=trades.filter(t=>t.result!==''&&Number.isFinite(Number(t.result))).map(t=>({...t,r:Number(t.result)}));
   const root=document.querySelector('#analytics-content');
@@ -88,11 +148,22 @@ analytics=function(){
   ${card('Confluence',breakdown(closed,t=>t.confluence))}
   ${card('10:00 NY candle open',breakdown(closed,t=>t.open10))}
   ${card('Local pattern assistant',observations(closed),true)}
+  ${coachCard(closed)}
   ${card('What works and what costs you',edges(closed))}
   ${card('Losing trades, checked against your rules',lossReview(losses))}
   ${card('Entry time (New York, 30-minute groups)',breakdown(closed,halfHourNY))}
   ${card('Strategy review','<div id="reviewanalytics"></div>')}
   </div>`;
+  const runCoach=root.querySelector('#localcoach-run');
+  const focusSelect=root.querySelector('#localcoach-focus');
+  const tradeSelect=root.querySelector('#localcoach-trade');
+  focusSelect?.addEventListener('change',()=>{if(tradeSelect)tradeSelect.disabled=focusSelect.value!=='trade'});
+  runCoach?.addEventListener('click',()=>{
+    const focus=root.querySelector('#localcoach-focus')?.value||'adherence';
+    const id=root.querySelector('#localcoach-trade')?.value||'';
+    const output=root.querySelector('#localcoach-output');
+    if(output)output.innerHTML=coachReview(closed,focus,id);
+  });
   if(typeof renderReviewAnalytics==='function')renderReviewAnalytics(closed);
 };
 analytics();
