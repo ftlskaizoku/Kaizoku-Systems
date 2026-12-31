@@ -12,7 +12,7 @@ const card=el('article','',root),filters=el('div','display:flex;flex-wrap:wrap;g
 const select=(label,options)=>{const w=el('label','margin:0;min-width:150px',filters,label),s=el('select','',w);for(const [t,v] of options)s.add(new Option(t,v));s.onchange=draw;return s};
 const session=select('Backtest session',[['All','']]),side=select('Direction',[['All',''],['Long','Long'],['Short','Short']]),outcome=select('Outcome',[['All',''],['Wins','win'],['Losses','loss']]);
 const search=el('input','margin:0',el('label','margin:0;flex:1;min-width:160px',filters,'Search notes, tags, pattern'));search.oninput=draw;
-for(const [text,id] of [['Export CSV','csv'],['Export backup','backup']])btn(text,filters,()=>$(id).click());
+for(const [text,id] of [['Export CSV','csv'],['Export backup','backup'],['Import backup','restore']])btn(text,filters,()=>$(id).click());
 const summary=el('p','',card),wrap=el('div','overflow:auto',card),detail=el('article','',root);detail.hidden=true;
 let picked=null,first=true;
 const parse=(s,d)=>{try{return JSON.parse(s)||d}catch{return d}};
