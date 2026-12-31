@@ -11,7 +11,7 @@ import { exportWorkspace } from '@/lib/backup';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 const kinds=['backtests','sessions','settings','strategies','layouts','runs','reviews'];
-const fields=['date','symbol','session','side','setup','asia','dr','retest','zmb','structure','zone','confluence','open10','pattern','entryPrice','stopPrice','targetPrice','exitPrice','result','notes','image','tags','shots','backtest','exitDate','exitReason','lots','pnl'];
+const fields=['date','symbol','session','side','setup','asia','dr','retest','zmb','structure','zone','confluence','open10','pattern','entryPrice','stopPrice','targetPrice','exitPrice','result','notes','image','tags','shots','backtest','exitDate','exitReason','lots','pnl','riskUnits'];
 const json=(data:unknown,status=200)=>NextResponse.json(data,{status,headers:{'Cache-Control':'no-store'}});
 function trade(row:Record<string,unknown>){
   if(!row||typeof row!=='object')throw Error('Invalid trade');

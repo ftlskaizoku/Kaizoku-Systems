@@ -111,8 +111,9 @@ checkBar=async b=>{
         const entry=s.above?Math.min(s.entry,b.open+add):Math.max(s.entry,b.open+add),dir=long?1:-1,risk=(entry-s.stop)*dir;
         s.pending=false;shown=null;save();
         if(risk<=0||(s.target-entry)*dir<=0){simMessage('Pending order cancelled: price gapped past its stop or target.');return}
+        const why=window.kzRiskBlock?.(s.lots,risk,b.time);if(why){window.kzRiskRefuse('Pending order cancelled. '+why);return}
         const m=nyParts(b.time).minute;
-        position={id:crypto.randomUUID(),side:s.side,entry,stop:s.stop,target:s.target,risk,spread:sp,session:m>=570&&m<960?'New York':m>=180&&m<570?'London':'Asia',time:b.time,lots:s.lots,jid:s.jid};
+        position={id:crypto.randomUUID(),side:s.side,entry,stop:s.stop,target:s.target,risk,spread:sp,session:m>=570&&m<960?'New York':m>=180&&m<570?'London':'Asia',time:b.time,lots:s.lots,jid:s.jid,riskUnits:window.kzRiskUnits?.(s.lots,risk)};
         positionLines=[['ENTRY',entry,'#e8b96b',0],['STOP',s.stop,'#ef8495',2],['TARGET',s.target,'#58d4b8',2]].map(([title,price,color,lineStyle])=>candles.createPriceLine({title,price,color,lineStyle,lineWidth:2,axisLabelVisible:true}));
         if(typeof captureCoach==='function'){position.coach=captureCoach();if(position.coach&&typeof saveTradeCoach==='function')saveTradeCoach(position).catch(e=>simMessage('Review save failed: '+e.message))}
         queueSnapshot();simMessage(s.side+' order filled at '+entry.toFixed(3));

@@ -116,8 +116,10 @@ $('spread').addEventListener('change',()=>{if(!openId())localStorage.setItem('ka
     $('spread').value=s?s.data.spread:free||'0';
     if(s){
       remember(s.id,s.data);$('replaydate').min=s.data.start+'T00:00';
-      if(cursor===null){$('replaydate').value=s.data.start+'T00:00';await $('loadreplay').onclick?.()}
+      if(cursor===null)$('replaydate').value=s.data.start+'T00:00';
     }
+    // show the candles leading up to the start instead of an empty chart
+    if(cursor===null&&!position){await historyStatus();if(!$('loadreplay').disabled)await $('loadreplay').onclick?.()}
     const tab=sessionStorage.getItem('kz-open');sessionStorage.removeItem('kz-open');
     if(tab)document.querySelector(`[data-tab="${tab}"]`)?.click();
   }catch(e){say('Sessions could not be loaded: '+e.message)}

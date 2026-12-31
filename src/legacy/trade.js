@@ -39,11 +39,12 @@ var submit=btn('Place order',panel,()=>{
   if(!(s&&t&&lots>0&&(e-s)*d>0&&(t-e)*d>0))return say('Check stop, target and units for this side.');
   if(type==='Market'){
     if(position)return say('Close the open position first.');
-    $('simstop').value=s;$('simtarget').value=t;enter(side);
+    $('simstop').value=s;$('simtarget').value=t;window.kzNextLots=lots;enter(side);
     if(position){position.lots=lots;say(`Market order executed: ${side==='Long'?'Buy':'Sell'} ${lots} at ${position.entry.toFixed(3)}`);journal(position.id)}
     else say($('simstatus').textContent);return}
   const above=price()>e,limit=side==='Long'?above:!above;
   if(limit!==(type==='Limit'))return say(`At this price it would be a ${limit?'Limit':'Stop'} order.`);
+  const why=window.kzRiskBlock?.(lots,Math.abs(e-s),cursor);if(why)return say(why);
   const jid=crypto.randomUUID();(window.kaizokuDrawings||=[]).push({jid,kind:'position',side:side==='Long'?'Long':'Short',entry:e,stop:s,target:t,lots,from:cursor,to:cursor+7500,pending:true,armed:cursor,above});
   try{localStorage.setItem('kaizoku-chart-drawings',JSON.stringify(window.kaizokuDrawings))}catch{return say('Order is active for this replay, but browser storage is full; it may not survive refresh.')}say(type+' order placed at '+e.toFixed(3));journal(jid)},'background:#1d4ed8;color:#fff');
 riskPct.value=acct.risk;mark();

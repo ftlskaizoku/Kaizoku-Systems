@@ -35,6 +35,7 @@ for(const n of ['Setup','Order','Review']){const b=btn(n,top,()=>open(n));if(n==
 btn('⛶',top,()=>document.fullscreenElement?document.exitFullscreen():ws.requestFullscreen());
 const find=re=>[...sec.querySelectorAll('button')].find(b=>re.test(b.textContent.trim()));
 const controls=[$('loadreplay'),$('playreplay'),find(/^Step/),$('speed'),$('followreplay'),find(/^Buy/),find(/^Sell/),find(/^Close pos/),$('replaystatus'),status];
+$('speed').closest('label')?.setAttribute('hidden','');
 controls.forEach(n=>n&&bottom.append(n));
 function renderObjects(){
   if(!pages.Objects)return;

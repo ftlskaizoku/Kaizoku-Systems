@@ -1,6 +1,8 @@
 (()=>{
 const host=$('goldchart'),KEY='kaizoku-pine';
 let scripts=[];try{scripts=JSON.parse(localStorage.getItem(KEY))||[]}catch{}
+// drop exact copies of a script that was added twice
+scripts=scripts.filter((x,i)=>scripts.findIndex(y=>String(y.src).replace(/\s/g,'')===String(x.src).replace(/\s/g,''))===i);
 let results=[],busy=false,stamp='',first=0;
 const worker=new Worker('/legacy/pine-worker.js');
 

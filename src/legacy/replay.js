@@ -345,7 +345,7 @@ async function finish(exit,time,reason){
   const r=(exit-p.entry)*(p.side==='Long'?1:-1)/p.risk;
   const row={id:p.id,date:utcInput(p.time*1000),symbol:'XAUUSD',session:p.session,side:p.side,setup:'Unclear',entryPrice:p.entry,stopPrice:p.stop,targetPrice:p.target,exitPrice:exit,
     asia:'Unknown',dr:'Unknown',retest:'Unknown',zmb:'Unknown',result:String(Math.round(r*10000)/10000),backtest:localStorage.getItem('kaizoku-backtest')||'',exitDate:utcInput(time*1000),exitReason:reason,
-    lots:p.lots??'',pnl:p.lots?((exit-p.entry)*(p.side==='Long'?1:-1)*p.lots*100).toFixed(2):'',
+    lots:p.lots??'',riskUnits:p.riskUnits??'',pnl:p.lots?((exit-p.entry)*(p.side==='Long'?1:-1)*p.lots*100).toFixed(2):'',
     notes:`Dukascopy replay · ${reason} · entry ${p.entry.toFixed(3)} · exit ${exit.toFixed(3)} · stop ${p.stop.toFixed(3)} · target ${p.target.toFixed(3)} · assumed spread ${p.spread}`,image:''};
   if(p.coach&&typeof coachJournalFields==='function'){
     const fields=coachJournalFields(p.coach,p.side);row.asia=fields.asia;row.dr=fields.dr;
