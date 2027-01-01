@@ -35,7 +35,7 @@ const status=$('toolstatus');
 const field=(label,type,key,fallback,options)=>{const w=document.createElement('label');w.style.cssText='display:flex;gap:3px;align-items:center;font-size:11px';
   const i=document.createElement(options?'select':'input');if(options)for(const o of options)i.add(new Option(o,o));else i.type=type;
   if(type==='range'){i.min=0;i.max=1;i.step=.05}i.style.cssText='margin:0;padding:0;width:'+(key==='text'?'110px':type==='range'?'60px':'auto');
-  i.oninput=()=>{if(!sel)return;sel[key]=type==='checkbox'?i.checked:key==='width'?Number(i.value):type==='range'?Number(i.value):i.value;save()};
+  i.oninput=()=>{if(!sel)return;sel[key]=type==='checkbox'?i.checked:key==='width'?Number(i.value):type==='range'?Number(i.value):i.value;if(key!=='text'&&key!=='lock')remember(sel.kind,{[key]:sel[key]});save()};
   w.append(label,i);menu.prepend(w);return {w,i,key,type,fallback}};
 for(const [id,label] of [['ray','Ray'],['ruler','Ruler'],['parallel','Parallel channel']]){const n=document.createElement('button');n.type='button';n.dataset.tool=id;n.textContent=label;n.setAttribute('aria-pressed','false');bar.insertBefore(n,tb)}
 const controls=[field('Lock','checkbox','lock',false),field('Text','text','text',''),field('','select','dash','solid',['solid','dashed','dotted']),field('Width','select','width',2,[1,2,3,4]),field('Fill','range','alpha',.18),field('Color','color','color','#d6a5ef')];
@@ -70,7 +70,8 @@ for(const [key,label,type,,choices] of STYLE){const i=document.createElement(typ
 const prices=['entry','stop','target'].map(k=>{const i=document.createElement('input');i.type='number';i.step='any';i.style.cssText='margin:0;width:180px';return [k,i,row(k[0].toUpperCase()+k.slice(1)+' price',i)]});
 const DEFAULTS='kaizoku-drawing-defaults';
 const defaults=()=>{try{return JSON.parse(localStorage.getItem(DEFAULTS))||{}}catch{return {}}};
-const asDefault=document.createElement('input');asDefault.type='checkbox';asDefault.style.cssText='width:auto;margin:0';row('Use this style for new drawings of this tool',asDefault);
+// Every style change becomes the setting for the next drawing made with that tool
+const remember=(kind,style)=>{const all=defaults();try{localStorage.setItem(DEFAULTS,JSON.stringify({...all,[kind]:{...all[kind],...style}}))}catch{}};
 const settingActions=document.createElement('div');settingActions.style.cssText='display:flex;justify-content:flex-end;gap:8px;margin-top:16px';
 const cancelSettings=document.createElement('button');cancelSettings.type='button';cancelSettings.textContent='Cancel';
 const saveSettings=document.createElement('button');saveSettings.type='button';saveSettings.textContent='Save settings';settingActions.append(cancelSettings,saveSettings);
@@ -82,16 +83,15 @@ window.kzDrawingSettings=index=>{const d=list()[index];if(!d)return false;sel=d;
     const v=key==='alpha'?Math.round((d.alpha??.18)*100):d[key]??fallbackFor(d,key,fallback);
     if(type==='checkbox')i.checked=!!v;else i.value=v;
     i.dataset.touched='';i.oninput=()=>{i.dataset.touched='1'}}
-  asDefault.checked=false;
   for(const [k,i,r] of prices){r.style.display=d.kind==='position'?'flex':'none';i.value=d[k]?.toFixed(2)??''}dialog.hidden=false;return true};
 saveSettings.onclick=()=>{if(!sel)return closeSettings();const style={};
   for(const [key,,type,,,applies] of STYLE){if(!applies(sel))continue;const {i}=inputs[key];
     // Fill and text colour follow the line colour until they are changed themselves
     if((key==='fill'||key==='textColor')&&sel[key]===undefined&&!i.dataset.touched)continue;
     const v=type==='checkbox'?i.checked:key==='alpha'?Math.max(0,Math.min(1,(Number(i.value)||0)/100)):key==='width'||key==='textSize'?Number(i.value):i.value;
-    sel[key]=v;if(key!=='text'&&key!=='lock')style[key]=v}
+    sel[key]=v;if(i.dataset.touched&&key!=='text'&&key!=='lock')style[key]=v}
   if(sel.kind==='position')for(const [k,i] of prices)if(Number(i.value)>0)sel[k]=Number(i.value);
-  if(asDefault.checked){try{localStorage.setItem(DEFAULTS,JSON.stringify({...defaults(),[sel.kind]:style}))}catch{}}
+  remember(sel.kind,style);
   shown=null;save();window.renderChartBoxes?.();closeSettings()};
 action('Style',()=>window.kzDrawingSettings(list().indexOf(sel)));
 // New drawings start with the saved style of their tool
@@ -155,11 +155,11 @@ host.addEventListener('pointerdown',e=>{
   else if(tool==='text'){sel={kind:'text',from:t,to:t,p1:q.p,p2:q.p,color:'#edf1f8',text:'Text'};add(sel)}
   else if(tool==='hline'||tool==='vline'){sel={kind:tool==='vline'?'vertical':'hline',from:t,to:t,p1:q.p,p2:q.p,color};add(sel)}
   else if(tool==='parallel'){
-    if(!draft){draft={kind:'parallel',from:t,to:t,p1:q.p,p2:q.p,offset:0,phase:1,color};return}
+    if(!draft){draft={kind:'parallel',from:t,to:t,p1:q.p,p2:q.p,offset:0,phase:1,color,...defaults().parallel};return}
     if(draft.phase===1){draft.to=t;draft.p2=q.p;draft.phase=2;return}
     const ratio=(q.l-toL(draft.from))/(toL(draft.to)-toL(draft.from)||1);draft.offset=q.p-(draft.p1+(draft.p2-draft.p1)*ratio);delete draft.phase;sel={...draft};add(sel)
   }
-  else if(!draft){draft={kind:tool,from:t,to:t,p1:q.p,p2:q.p,color};return}
+  else if(!draft){draft={kind:tool,from:t,to:t,p1:q.p,p2:q.p,color,...defaults()[tool]};return}
   else{sel={...draft,to:t,p2:q.p};add(sel)}
   save();setTool('select')},true);
 addEventListener('pointermove',e=>{
