@@ -108,5 +108,6 @@ finish=async(exit,time,reason)=>{const p=position;await base(exit,time,reason);i
 ask.onkeydown=e=>{if(e.key==='Enter'&&ask.value.trim()){talk(ask.value.trim());ask.value=''}};pick.onchange=run;
 function open(id){pick.replaceChildren(...[...trades].sort((a,b)=>b.date.localeCompare(a.date)).map(t=>new Option(t.date.replace('T',' ')+' · '+t.side+' · '+(t.result===''?'open':t.result+' R'),t.id)));if(typeof id==='string')pick.value=id;show(true);models();if(pick.value)return run();else{log.replaceChildren();say('No journal trades yet.')}}
 const a=btn('AI review',null,open);document.querySelector('.kz-bottom').append(a);
+const c=btn('💬 AI coach',null,open);c.style.cssText+=';background:#1d4ed8;color:#fff;font-size:13px';{const head=document.querySelector('.kz-top'),after=[...head?.querySelectorAll('button')||[]].find(x=>x.textContent==='Review');after?after.after(c):head?.append(c)}
 const b=btn('AI review of my trades',null,open);b.style.marginBottom='8px';$('journal-view')?.before(b);
 })();
