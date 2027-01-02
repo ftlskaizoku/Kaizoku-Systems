@@ -18,10 +18,13 @@ const el=(tag,css,parent,text)=>{const n=document.createElement(tag);n.style.css
 const btn=(text,parent,fn)=>{const b=el('button','width:auto;margin:0;min-height:28px;padding:3px 10px;font-size:12px',parent,text);b.type='button';b.onclick=fn;return b};
 const json=(k)=>{try{return JSON.parse(localStorage.getItem(k))||{}}catch{return {}}};
 const panel=el('aside','position:fixed;top:52px;bottom:8px;right:8px;width:min(520px,96vw);z-index:95;display:flex;flex-direction:column;gap:8px;background:#0b0d12;border:1px solid #262b36;border-radius:10px;padding:12px;font-size:13px;color:#e6e9f0',document.body);panel.hidden=true;panel.style.display='none';
-const show=v=>{panel.hidden=!v;panel.style.display=v?'flex':'none'};
+let mode='';
+const small='position:fixed;right:16px;bottom:72px;width:min(360px,calc(100vw - 32px));height:min(460px,calc(100vh - 100px));border:1px solid #262b36;border-radius:12px;box-shadow:0 12px 40px #000a',full='position:fixed;inset:0;padding:16px max(16px,calc(50vw - 520px))';
+const show=v=>{mode=v===true?(mode||'mini'):v||'';panel.hidden=!mode;panel.style.cssText=(mode==='page'?full:small)+';z-index:95;display:'+(mode?'flex':'none')+';flex-direction:column;gap:8px;background:#0b0d12;padding-top:12px;'+(mode==='page'?'':'padding:12px;')+'font-size:13px;color:#e6e9f0';
+  if(typeof tools!=='undefined'){tools.style.display=mode==='page'?'block':'none';grow.textContent=mode==='page'?'Small window':'Full page'}};
 const top=el('div','display:flex;gap:6px;align-items:center',panel);el('strong','margin-right:auto',top,'AI trade review');
 const pick=el('select','width:100%;margin:0',panel),bar=el('div','display:flex;gap:6px;flex-wrap:wrap',panel),log=el('div','flex:1;overflow:auto;white-space:pre-wrap;line-height:1.5',panel),model=el('select','width:100%;margin:0',panel),ask=el('input','width:100%;margin:0',panel);
-ask.placeholder='Ask about this trade, or “why did I lose this week?”';btn('✕',top,()=>show(false));
+ask.placeholder='Ask about this trade, or “why did I lose this week?”';btn('✕',top,()=>show(false));var grow=btn('Full page',top,()=>show(mode==='page'?'mini':'page'));
 let chat=[],facts=null,busy=false;
 // coaching memory: rule results of reviewed trades, your corrections and written reviews
 const memory=()=>({reviews:{},corrections:[],...json('kaizoku-coach')});
@@ -106,8 +109,52 @@ finish=async(exit,time,reason)=>{const p=position;await base(exit,time,reason);i
   try{const f=await build(t);remember(t,f,Date.now());const fails=f.ruleChecks.filter(c=>c.verdict==='fail');latest=t.id;line.textContent='Reviewed: '+(fails.length?fails.length+' rule'+(fails.length>1?'s':'')+' broken ('+fails[0].rule+(fails.length>1?', …':'')+')':'no rule broken');notice.style.display='flex'}
   catch(e){latest=t.id;line.textContent='Trade closed; review not ready: '+e.message;notice.style.display='flex'}};
 ask.onkeydown=e=>{if(e.key==='Enter'&&ask.value.trim()){talk(ask.value.trim());ask.value=''}};pick.onchange=run;
-function open(id){pick.replaceChildren(...[...trades].sort((a,b)=>b.date.localeCompare(a.date)).map(t=>new Option(t.date.replace('T',' ')+' · '+t.side+' · '+(t.result===''?'open':t.result+' R'),t.id)));if(typeof id==='string')pick.value=id;show(true);models();if(pick.value)return run();else{log.replaceChildren();say('No journal trades yet.')}}
-const a=btn('AI review',null,open);document.querySelector('.kz-bottom').append(a);
-const c=btn('💬 AI coach',null,open);c.style.cssText+=';background:#1d4ed8;color:#fff;font-size:13px';{const head=document.querySelector('.kz-top'),after=[...head?.querySelectorAll('button')||[]].find(x=>x.textContent==='Review');after?after.after(c):head?.append(c)}
-const b=btn('AI review of my trades',null,open);b.style.marginBottom='8px';$('journal-view')?.before(b);
+function open(id){pick.replaceChildren(...[...trades].sort((a,b)=>b.date.localeCompare(a.date)).map(t=>new Option(t.date.replace('T',' ')+' · '+t.side+' · '+(t.result===''?'open':t.result+' R'),t.id)));if(typeof id==='string')pick.value=id;show(true);if(mode==='')return;models();if(pick.value)return run();else{log.replaceChildren();say('No journal trades yet.')}}
+const icon=btn('💬',document.body,()=>{if(mode)show(false);else open()});icon.title='AI coach';icon.setAttribute('aria-label','AI coach');
+icon.style.cssText='position:fixed;right:16px;bottom:16px;z-index:96;width:46px;height:46px;border-radius:50%;background:#1d4ed8;color:#fff;border:0;font-size:20px;padding:0;margin:0;box-shadow:0 6px 18px #0008';
+// no icon on the charts page; a small window left open closes when you go there
+let onChart=false;const place=()=>{const chartShown=!!document.querySelector('.kz-ws')?.getClientRects?.().length;icon.style.display=chartShown?'none':'block';if(chartShown&&!onChart&&mode==='mini')show(false);onChart=chartShown};place();setInterval(place,300);
+const nav=document.querySelector('button[data-tab="journal"]');
+if(nav){const item=nav.cloneNode(false);delete item.dataset.tab;item.textContent='💬 AI coach';item.title='AI coach';item.setAttribute('aria-label','AI coach');item.classList.remove('active');item.onclick=()=>{show('page');open()};nav.after(item)}
+// reports built from your data, to your specification
+const tools=el('details','display:none;max-height:55%;overflow:auto;border:1px solid #262b36;border-radius:8px;padding:8px',null);panel.insertBefore(tools,pick);el('summary','cursor:pointer',tools,'Build a report');
+const prefs={from:'',to:'',only:'all',sections:['Summary','Rules','Breakdowns','Trades','Coach notes'],spec:'',...json('kaizoku-report')};
+const field=(label,type,value)=>{const w=el('label','display:inline-block;margin:4px 10px 4px 0',tools,label+' '),i=el('input','width:auto;margin:0',w);i.type=type;i.value=value;return i};
+const from=field('From','date',prefs.from),to=field('To','date',prefs.to),only=el('select','width:auto;margin:0',tools);for(const [v,t] of [['all','All trades'],['loss','Losses only'],['win','Wins only']])only.add(new Option(t,v));only.value=prefs.only;
+const row=el('div','margin:6px 0',tools),boxes=['Summary','Rules','Breakdowns','Trades','Coach notes'].map(name=>{const w=el('label','margin-right:10px;white-space:nowrap',row),i=el('input','width:auto;margin:0 4px 0 0',w);i.type='checkbox';i.checked=prefs.sections.includes(name);w.append(name);return [name,i]});
+const spec=el('textarea','width:100%;min-height:52px;box-sizing:border-box',tools);spec.placeholder='What should the coach focus on? e.g. my New York losses and whether I wait for the pullback';spec.value=prefs.spec;
+const actions=el('div','display:flex;gap:6px',tools),status=el('div','margin:4px 0',tools),frame=el('iframe','display:none;width:100%;height:320px;background:#fff;border:0;border-radius:6px',tools);frame.setAttribute('sandbox','');
+let report='';
+const x=v=>String(v??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=v=>(v>=0?'+':'')+v.toFixed(2)+' R';
+const table=(head,rows)=>rows.length?'<table><tr>'+head.map(h=>'<th>'+x(h)+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+r.map(c=>'<td>'+x(c)+'</td>').join('')+'</tr>').join('')+'</table>':'<p>No data.</p>';
+const group=(list,key)=>{const m={};for(const t of list)for(const k of [key(t)].flat())if(k)(m[k]||=[]).push(Number(t.result));return Object.entries(m).map(([k,v])=>[k,v.length,Math.round(v.filter(n=>n>0).length/v.length*100)+'%',num(v.reduce((a,b)=>a+b,0))])};
+async function make(){
+  if(busy)return;busy=true;frame.style.display='none';status.textContent='Reading your trades…';
+  const chosen=boxes.filter(b=>b[1].checked).map(b=>b[0]),want=n=>chosen.includes(n);
+  try{localStorage.setItem('kaizoku-report',JSON.stringify({from:from.value,to:to.value,only:only.value,sections:chosen,spec:spec.value.slice(0,600)}))}catch{}
+  const list=trades.filter(t=>t.result!==''&&(!from.value||t.date.slice(0,10)>=from.value)&&(!to.value||t.date.slice(0,10)<=to.value)&&(only.value==='all'||(only.value==='win'?Number(t.result)>0:Number(t.result)<0))).sort((a,b)=>a.date.localeCompare(b.date));
+  if(!list.length){status.textContent='No closed trades match these choices.';busy=false;return}
+  const broken={},rows=[];let checked=0;
+  for(const t of list.slice(-80)){let fails=[];if(want('Rules')||want('Trades')||want('Coach notes'))try{const f=await build(t);checked++;fails=f.ruleChecks.filter(c=>c.verdict==='fail').map(c=>c.rule);for(const name of fails)(broken[name]||=[]).push(Number(t.result))}catch{fails=['not checked: no candles']}
+    rows.push([t.date.replace('T',' '),t.side,t.result,fails.join(', ')||'none',String(t.notes||'').slice(0,160)])}
+  const rs=list.map(t=>Number(t.result)),net=rs.reduce((a,b)=>a+b,0),wins=rs.filter(n=>n>0),losses=rs.filter(n=>n<0),lossSum=-losses.reduce((a,b)=>a+b,0);
+  const summary=[['Trades',list.length],['Win rate',Math.round(wins.length/rs.length*100)+'%'],['Net result',num(net)],['Average per trade',num(net/rs.length)],['Profit factor',lossSum?(wins.reduce((a,b)=>a+b,0)/lossSum).toFixed(2):'no losses']];
+  const ruleRows=Object.entries(broken).sort((a,b)=>b[1].length-a[1].length).map(([k,v])=>[k,v.length+' of '+checked,num(v.reduce((a,b)=>a+b,0))]);
+  let notes='';
+  if(want('Coach notes')){if(!model.value)await models();
+    if(model.value){status.textContent='The coach is writing…';try{const r=await fetch(local+'/api/chat',{method:'POST',body:JSON.stringify({model:model.value,stream:false,options:{num_ctx:8192,temperature:.2},messages:[{role:'system',content:system()},{role:'user',content:'Write short plain-text coaching notes for a report. Focus: '+(spec.value.trim()||'the most costly repeated mistakes')+'. Data: '+JSON.stringify({summary,brokenRules:ruleRows,latestTrades:rows.slice(-12)})}]})});if(!r.ok)throw 0;notes=(await r.json()).message.content}catch{notes='The local model could not be reached, so no written notes were added.'}}
+    else notes='No local model was available, so no written notes were added.'}
+  let curve='';if(want('Summary')&&rs.length>1){let sum=0;const points=[0,...rs.map(n=>sum+=n)],lo=Math.min(...points),span=Math.max(...points)-lo||1;curve='<svg viewBox="0 0 600 160" width="100%"><polyline fill="none" stroke="#1d4ed8" stroke-width="2" points="'+points.map((p,i)=>(i/(points.length-1)*600).toFixed(1)+','+(150-(p-lo)/span*140).toFixed(1)).join(' ')+'"/></svg>'}
+  const part=(name,title,html)=>want(name)?'<h2>'+title+'</h2>'+html:'';
+  report='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kaizoku trading report</title><style>body{font:14px/1.6 system-ui,sans-serif;max-width:900px;margin:auto;padding:24px;color:#141a27;background:#fff}table{border-collapse:collapse;width:100%;display:block;overflow-x:auto}td,th{border-bottom:1px solid #dde1ea;padding:6px 8px;text-align:left}.n{white-space:pre-wrap}</style></head><body><h1>Trading report</h1><p>'+x((from.value||'start')+' to '+(to.value||'today')+' · '+only.selectedOptions[0].text+' · made '+new Date().toLocaleDateString('en-GB'))+'</p>'+
+    (spec.value.trim()?'<p><b>Focus:</b> '+x(spec.value.trim())+'</p>':'')+part('Summary','Summary',table(['Measure','Value'],summary)+curve)+part('Coach notes','Coach notes','<div class="n">'+x(notes)+'</div>')+
+    part('Rules','Rules broken',table(['Rule','Broken','Net result of those trades'],ruleRows))+
+    part('Breakdowns','Breakdowns',[['Side',t=>t.side],['Session',t=>t.session],['Pattern',t=>t.pattern],['Tag',t=>{try{return Object.values(JSON.parse(t.tags)).flat()}catch{return ''}}]].map(([n,k])=>'<h3>'+n+'</h3>'+table([n,'Trades','Win rate','Net'],group(list,k))).join(''))+
+    part('Trades','Trades',table(['Date (UTC)','Side','R','Rules broken','Notes'],rows))+'<p><small>Rule checks use saved M5 candles and your current rule settings. Coach notes are AI-written and can be wrong. Not financial advice.</small></p></body></html>';
+  frame.srcdoc=report;frame.style.display='block';status.textContent='Report ready'+(list.length>80?' (trade list and rules cover the latest 80).':'.');busy=false}
+btn('Generate report',actions,()=>make().catch(e=>{busy=false;status.textContent=e.message}));
+btn('Download HTML',actions,()=>{if(!report){status.textContent='Generate a report first.';return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([report],{type:'text/html'}));a.download='kaizoku-report.html';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)});
+// asking for a report in the chat opens the builder with the request filled in
+const send=ask.onkeydown;ask.onkeydown=e=>{const q=ask.value.trim();if(e.key==='Enter'&&/\breport\b/i.test(q)){const month=q.match(/20\d\d-\d\d/)?.[0];if(month){from.value=month+'-01';to.value=month+'-31'}if(/loss/i.test(q))only.value='loss';spec.value=q;ask.value='';show('page');tools.open=true;make().catch(err=>{busy=false;status.textContent=err.message})}else send(e)};
 })();
